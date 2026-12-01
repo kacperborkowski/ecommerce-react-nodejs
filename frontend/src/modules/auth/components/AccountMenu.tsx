@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import { useCurrentUser, useLogout } from '../hooks/useAuth'
+import { useCurrentUser, useLogout } from '@/modules/auth'
 import styles from './AccountMenu.module.css'
 
 function UserIcon() {
@@ -38,10 +38,17 @@ export function AccountMenu() {
 
   return (
     <div className={styles.menu}>
-      <span className={styles.user} title={user.email}>
+      <Link
+        to="/account/orders"
+        className={styles.link}
+        // Screen readers hear where the link goes, not just the name. It starts
+        // with the visible text, so voice control ("click Jan") still works.
+        aria-label={`${user.firstName}, your orders`}
+        title={`Your orders (${user.email})`}
+      >
         <UserIcon />
         <span className={styles.label}>{user.firstName}</span>
-      </span>
+      </Link>
       <button
         className={styles.logout}
         type="button"

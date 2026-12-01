@@ -1,5 +1,4 @@
-.link,
-.user {
+.link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -63,7 +62,7 @@
     white-space: nowrap;
   }
 
-  .user {
-    padding-right: 0;
+  .link {
+    padding-right: 4px;
   }
 }

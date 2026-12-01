@@ -1,0 +1,18 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 760px;
+  padding-top: 32px;
+  padding-bottom: 48px;
+}
+
+.title {
+  margin: 0;
+  font-size: 26px;
+}
+
+.status {
+  margin: 0;
+  color: var(--color-text-muted);
+}
