@@ -84,7 +84,7 @@ Open http://localhost:5173. During development Vite forwards `/api` requests to 
 
 ## End-to-end tests (Playwright)
 
-The tests in `e2e/` click through the shop in a real browser: search with filters and sorting, the whole purchase from the search bar to the order confirmation, and registration with signing in and out.
+The tests in `e2e/` click through the shop in a real browser: search with filters and sorting, the whole purchase from the search bar to the order confirmation, registration with signing in and out, and the order history of a signed-in user.
 
 The database must be running with migrations and seed applied. Playwright starts the backend and the frontend by itself, or uses them if they're already running. Orders and accounts created by the tests are removed at the end (stock is given back).
 

@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { TEST_EMAIL } from './test-data'
+import { TEST_ACCOUNT_DOMAIN, TEST_EMAIL } from './test-data'
 
 // Every test starts in a fresh browser context: new cookies, so a new empty cart
 
@@ -69,6 +70,42 @@ test('checkout shows validation errors and sends nothing', async ({ page }) => {
   await expect(page.getByText('Enter a valid email address')).toBeHidden()
 
   expect(orderRequests).toBe(0)
+})
+
+test('signed-in user finds the order in their order history', async ({ page }) => {
+  // Sign up and fill the cart through the API (page.request shares cookies
+  // with the page), so the test focuses on the history
+  await page.request.post('/api/auth/register', {
+    data: {
+      email: `buyer-${randomUUID()}${TEST_ACCOUNT_DOMAIN}`,
+      password: 'correct horse battery',
+      firstName: 'Jan',
+      lastName: 'Kowalski',
+    },
+  })
+  await page.request.post('/api/cart/items', { data: { productId: 13, quantity: 2 } })
+
+  // No orders yet
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Jan, your orders' }).click()
+  await expect(page).toHaveURL('/account/orders')
+  await expect(page.getByText('You haven’t placed any orders yet.')).toBeVisible()
+
+  await page.goto('/checkout')
+  await fillCheckoutForm(page)
+  await page.getByRole('button', { name: 'Place order' }).click()
+  await expect(page.getByRole('heading', { name: 'Thank you, Jan!' })).toBeVisible()
+
+  // The history shows the new order without a page reload
+  await page.getByRole('link', { name: 'Jan, your orders' }).click()
+  const order = page.getByRole('listitem').filter({ hasText: /^Order / })
+  await expect(order).toHaveCount(1)
+  await expect(order).toContainText('Voltix Beat Go × 2')
+  await expect(order).toContainText('Placed')
+
+  // And links back to the order's page
+  await order.getByRole('link', { name: /View order/ }).click()
+  await expect(page).toHaveURL(/\/order\/[0-9a-f-]{36}$/)
 })
 
 async function fillCheckoutForm(page: Page) {
