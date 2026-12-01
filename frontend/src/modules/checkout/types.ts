@@ -44,3 +44,15 @@ export type Order = {
   deliveryPrice: number
   total: number
 }
+
+export type OrderStatus = Order['status']
+
+// One order in GET /api/orders (the user's history)
+export type OrderSummary = {
+  id: string
+  status: OrderStatus
+  createdAt: string
+  total: number
+  totalQuantity: number
+  items: { productId: number; name: string; quantity: number }[]
+}
