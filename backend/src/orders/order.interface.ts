@@ -32,3 +32,14 @@ export interface Order {
   deliveryPrice: number;
   total: number;
 }
+
+// One order in the user's history (GET /api/orders): enough for a list, the
+// details come from GET /api/orders/:id
+export interface OrderSummary {
+  id: string;
+  status: Order['status'];
+  createdAt: string;
+  total: number;
+  totalQuantity: number;
+  items: Pick<OrderItem, 'productId' | 'name' | 'quantity'>[];
+}

@@ -14,6 +14,8 @@ const AUREL_WATCH_ULTRA = 18;
 const TOUCHED_PRODUCTS = [NORDIA_X5, VOLTIX_BEAT_GO, AUREL_WATCH_ULTRA];
 
 const TEST_EMAIL = 'e2e-orders@example.com';
+// Accounts created here, deleted in afterAll
+const TEST_ACCOUNT_DOMAIN = '@orders-test.example';
 
 // Runs against the database from .env (needs migrations and seed applied).
 // Placing orders changes stock, so the tests put stock and prices back at the end.
@@ -46,6 +48,9 @@ describe('Orders API (e2e)', () => {
       );
     }
     await db.query('DELETE FROM orders WHERE email = $1', [TEST_EMAIL]);
+    await db.query('DELETE FROM users WHERE email LIKE $1', [
+      `%${TEST_ACCOUNT_DOMAIN}`,
+    ]);
     await app.close();
   });
 
@@ -203,6 +208,102 @@ describe('Orders API (e2e)', () => {
     ]) {
       await shopper.post('/api/orders').send(body).expect(400);
     }
+  });
+
+  // A logged-in browser: registering sets the session cookie on the agent
+  const signedInShopper = async () => {
+    const shopper = request.agent(app.getHttpServer());
+    await shopper
+      .post('/api/auth/register')
+      .send({
+        email: `buyer-${randomUUID()}${TEST_ACCOUNT_DOMAIN}`,
+        password: 'correct horse battery',
+        firstName: 'Jan',
+        lastName: 'Kowalski',
+      })
+      .expect(201);
+    return shopper;
+  };
+
+  describe('order history', () => {
+    it("lists the logged-in user's orders, newest first", async () => {
+      const shopper = await signedInShopper();
+
+      await shopper
+        .post('/api/cart/items')
+        .send({ productId: VOLTIX_BEAT_GO, quantity: 2 })
+        .expect(201);
+      const first = await shopper.post('/api/orders').send(orderBody());
+
+      await shopper
+        .post('/api/cart/items')
+        .send({ productId: NORDIA_X5 })
+        .expect(201);
+      await shopper
+        .post('/api/cart/items')
+        .send({ productId: VOLTIX_BEAT_GO })
+        .expect(201);
+      const second = await shopper.post('/api/orders').send(orderBody());
+
+      const response = await shopper.get('/api/orders').expect(200);
+
+      expect(response.body).toEqual([
+        {
+          id: second.body.id,
+          status: 'placed',
+          createdAt: second.body.createdAt,
+          total: second.body.total,
+          totalQuantity: 2,
+          items: [
+            { productId: NORDIA_X5, name: 'Nordia X5', quantity: 1 },
+            { productId: VOLTIX_BEAT_GO, name: 'Voltix Beat Go', quantity: 1 },
+          ],
+        },
+        {
+          id: first.body.id,
+          status: 'placed',
+          createdAt: first.body.createdAt,
+          total: first.body.total,
+          totalQuantity: 2,
+          items: [
+            { productId: VOLTIX_BEAT_GO, name: 'Voltix Beat Go', quantity: 2 },
+          ],
+        },
+      ]);
+    });
+
+    it('shows each user only their own orders', async () => {
+      const buyer = await signedInShopper();
+      await buyer
+        .post('/api/cart/items')
+        .send({ productId: VOLTIX_BEAT_GO })
+        .expect(201);
+      await buyer.post('/api/orders').send(orderBody()).expect(201);
+
+      const someoneElse = await signedInShopper();
+      await someoneElse.get('/api/orders').expect(200).expect([]);
+    });
+
+    it('does not link guest orders to any account', async () => {
+      const guest = await shopperWith([[VOLTIX_BEAT_GO, 1]]);
+      const response = await guest
+        .post('/api/orders')
+        .send(orderBody())
+        .expect(201);
+
+      const [row] = await db.query<{ user_id: number | null }>(
+        'SELECT user_id FROM orders WHERE id = $1',
+        [response.body.id],
+      );
+      expect(row.user_id).toBeNull();
+    });
+
+    it('asks guests to sign in', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/orders')
+        .expect(401);
+      expect(response.body.message).toBe('Please sign in');
+    });
   });
 
   it('returns 404 for an unknown order and 400 for an invalid id', async () => {

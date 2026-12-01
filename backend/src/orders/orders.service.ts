@@ -10,7 +10,10 @@ import { DatabaseService } from '../database/database.service.js';
 import { deliveryPrice } from './checkout-options.js';
 import type { DeliveryMethod, PaymentMethod } from './checkout-options.js';
 import { PlaceOrderDto } from './dto/place-order.dto.js';
-import { Order, OrderItem } from './order.interface.js';
+import { Order, OrderItem, OrderSummary } from './order.interface.js';
+
+// Enough for a demo shop. With more orders this list would need pages.
+const MAX_ORDERS_IN_HISTORY = 50;
 
 type CartLine = {
   productId: number;
@@ -44,9 +47,11 @@ export class OrdersService {
 
   // Turns the cart into an order. Returns `created: false` when an order with
   // this idempotency key already exists (e.g. after a double click).
+  // userId: the logged-in account, or null for a guest order.
   async placeOrder(
     cartId: string | undefined,
     dto: PlaceOrderDto,
+    userId: number | null,
   ): Promise<{ order: Order; created: boolean }> {
     const existingId = await this.findByIdempotencyKey(dto.idempotencyKey);
     if (existingId) {
@@ -98,9 +103,9 @@ export class OrdersService {
           `INSERT INTO orders (
              idempotency_key, email, first_name, last_name, phone,
              street, postal_code, city, delivery_method, payment_method,
-             items_total, delivery_price, total
+             items_total, delivery_price, total, user_id
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
            RETURNING id`,
           [
             dto.idempotencyKey,
@@ -116,6 +121,7 @@ export class OrdersService {
             itemsTotal,
             delivery,
             itemsTotal + delivery,
+            userId,
           ],
         );
 
@@ -198,6 +204,38 @@ export class OrdersService {
       deliveryPrice: row.delivery_price,
       total: row.total,
     };
+  }
+
+  // The user's orders, newest first, with a short list of what was bought.
+  // One query: json_agg collects each order's items into a JSON array, so we
+  // don't need a separate query per order.
+  async getOrdersForUser(userId: number): Promise<OrderSummary[]> {
+    const rows = await this.db.query<
+      Omit<OrderSummary, 'createdAt'> & { createdAt: Date }
+    >(
+      `SELECT o.id, o.status, o.created_at AS "createdAt", o.total,
+              sum(oi.quantity)::int AS "totalQuantity",
+              json_agg(
+                json_build_object(
+                  'productId', oi.product_id,
+                  'name', oi.product_name,
+                  'quantity', oi.quantity
+                )
+                ORDER BY oi.product_id
+              ) AS items
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       WHERE o.user_id = $1
+       GROUP BY o.id
+       ORDER BY o.created_at DESC, o.id
+       LIMIT $2`,
+      [userId, MAX_ORDERS_IN_HISTORY],
+    );
+
+    return rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 
   private async findByIdempotencyKey(key: string): Promise<string | undefined> {

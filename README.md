@@ -8,7 +8,7 @@ A simple online shop built as a portfolio project. It covers the whole shopping 
 - product search with filters (category, brand, price), facet counts and sorting,
 - product page,
 - guest cart kept in a cookie,
-- user accounts: registration, sign-in and logout,
+- user accounts: registration, sign-in and logout, order history,
 - checkout with delivery and payment methods, and an order confirmation page.
 
 The project runs locally only. Clone it, start the database in Docker and run the frontend and backend with a few commands.
@@ -183,7 +183,8 @@ Quantities are limited to the product stock (and 99); going over returns `409`. 
 | Endpoint | Description |
 |---|---|
 | `GET /api/checkout/options` | delivery methods with prices and payment methods |
-| `POST /api/orders` | turns the cart into an order (see below) |
+| `POST /api/orders` | turns the cart into an order (see below); when you're signed in, the order is linked to your account |
+| `GET /api/orders` | your orders, newest first, with the products in each; `401` when not signed in |
 | `GET /api/orders/:id` | an order, for the confirmation page; the id is a random UUID |
 
 `POST /api/orders` body:
