@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { formatPrice } from '@/shared/lib/formatPrice'
 import { TextField } from '@/shared/ui/TextField'
 import { checkoutSchema, type CheckoutFormValues } from '../schema'
-import type { CheckoutOptions } from '../types'
+import type { CheckoutOptions, Customer } from '../types'
 import styles from './CheckoutForm.module.css'
 
 type CheckoutFormProps = {
@@ -15,6 +15,9 @@ type CheckoutFormProps = {
   serverError?: ReactNode
   // The page renders the order summary; the form tells it the delivery price
   renderSummary: (deliveryPrice: number) => ReactNode
+  // Starting values, e.g. the signed-in user's name and email. Read once,
+  // when the form first renders, so it must be known before that.
+  initialCustomer?: Partial<Customer>
 }
 
 export function CheckoutForm({
@@ -23,6 +26,7 @@ export function CheckoutForm({
   isSubmitting,
   serverError,
   renderSummary,
+  initialCustomer,
 }: CheckoutFormProps) {
   const {
     register,
@@ -34,7 +38,12 @@ export function CheckoutForm({
     // the first submit, so error messages disappear as soon as they're fixed
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      customer: { email: '', firstName: '', lastName: '', phone: '' },
+      customer: {
+        email: initialCustomer?.email ?? '',
+        firstName: initialCustomer?.firstName ?? '',
+        lastName: initialCustomer?.lastName ?? '',
+        phone: initialCustomer?.phone ?? '',
+      },
       address: { street: '', postalCode: '', city: '' },
       deliveryMethod: 'courier',
       paymentMethod: 'card',
