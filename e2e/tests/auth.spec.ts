@@ -66,3 +66,38 @@ test('registering with a taken email shows an error', async ({ page, request }) 
   await expect(page.getByRole('alert')).toHaveText('An account with this email already exists')
   await expect(page).toHaveURL('/register')
 })
+
+test('the cart moves to the account on sign-in and stays with it after logout', async ({
+  page,
+}) => {
+  const email = `cart-${randomUUID()}${TEST_ACCOUNT_DOMAIN}`
+  // The account exists, but this browser is a guest
+  await page.request.post('/api/auth/register', {
+    data: { email, password: PASSWORD, firstName: 'Anna', lastName: 'Nowak' },
+  })
+  await page.request.post('/api/auth/logout')
+
+  // As a guest, add a product
+  await page.goto('/product/voltix-beat-go')
+  await page.getByRole('button', { name: 'Add to cart' }).click()
+  await expect(page.getByRole('link', { name: 'Cart, 1 item' })).toBeVisible()
+
+  // Sign in: the product is still in the cart, now the account's
+  await page.getByRole('link', { name: 'Sign in' }).click()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL('/product/voltix-beat-go')
+  await expect(page.getByRole('link', { name: 'Cart, 1 item' })).toBeVisible()
+
+  // Log out: the next person using this browser doesn't see the cart
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await expect(page.getByRole('link', { name: 'Cart, 0 items' })).toBeVisible()
+
+  // Sign in again: the cart is back
+  await page.getByRole('link', { name: 'Sign in' }).click()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('link', { name: 'Cart, 1 item' })).toBeVisible()
+})

@@ -16,7 +16,18 @@ export function useCurrentUser() {
 
 function useSetCurrentUser() {
   const queryClient = useQueryClient()
-  return (user: User | null) => queryClient.setQueryData(CURRENT_USER_KEY, user)
+
+  return (user: User | null) => {
+    queryClient.setQueryData(CURRENT_USER_KEY, user)
+    // Signing in or out changes which cart the server uses (the guest cart
+    // moves to the account, or the account's cart stays behind). Anything
+    // else may depend on who is signed in too, so reload everything cached,
+    // except the user we've just set. This module doesn't need to know the
+    // other modules' query keys.
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== CURRENT_USER_KEY[0],
+    })
+  }
 }
 
 export function useLogin() {

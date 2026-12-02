@@ -7,7 +7,7 @@ A simple online shop built as a portfolio project. It covers the whole shopping 
 - home page with featured products,
 - product search with filters (category, brand, price), facet counts and sorting,
 - product page,
-- guest cart kept in a cookie,
+- cart for guests (kept in a cookie) and for signed-in users (kept in the account, the same on every device),
 - user accounts: registration, sign-in and logout, order history,
 - checkout with delivery and payment methods, and an order confirmation page.
 
@@ -167,7 +167,9 @@ All parameters can be combined, e.g. `?q=watch&brand=Aurel&sort=price_desc`. Inv
 
 ### Cart
 
-The guest cart is identified by an `httpOnly` cookie `cartId` (a random UUID), set on the first `POST /api/cart/items`. Every cart endpoint returns the whole cart with totals calculated on the server.
+A guest's cart is identified by an `httpOnly` cookie `cartId` (a random UUID), set on the first `POST /api/cart/items`. A signed-in user's cart belongs to the account instead, so it's the same on every device. Every cart endpoint returns the whole cart with totals calculated on the server.
+
+After signing in, the guest cart moves into the account's cart and the `cartId` cookie is removed. A product that is in both carts gets the quantities added up, as far as the stock allows. After logging out, the browser is a guest with an empty cart; the account's cart waits for the next sign-in.
 
 | Endpoint | Description |
 |---|---|
@@ -224,7 +226,7 @@ Emails are saved in lower case, so `Jan@Example.com` and `jan@example.com` are o
 │   ├── public/images/        # product illustrations (SVG), served at /images
 │   ├── src/database/         # connection pool and transactions
 │   ├── src/products/         # products: list, search, filters, facets
-│   ├── src/cart/             # guest cart
+│   ├── src/cart/             # cart of a guest or an account
 │   ├── src/orders/           # checkout options and orders
 │   ├── src/auth/             # registration, login, sessions
 │   └── test/                 # API tests against the database
