@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Adds a "Run workflow" button in the Actions tab, to run the checks by
+  # hand (e.g. when GitHub missed a push)
+  workflow_dispatch:
 
 # A newer push to the same branch cancels the run that is still going
 concurrency:
