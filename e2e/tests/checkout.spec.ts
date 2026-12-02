@@ -91,7 +91,13 @@ test('signed-in user finds the order in their order history', async ({ page }) =
   await expect(page).toHaveURL('/account/orders')
   await expect(page.getByText('You haven’t placed any orders yet.')).toBeVisible()
 
+  // The form starts with the account's name and email
   await page.goto('/checkout')
+  await expect(page.getByLabel('Email')).toHaveValue(/^buyer-.+@/)
+  await expect(page.getByLabel('First name')).toHaveValue('Jan')
+  await expect(page.getByLabel('Last name')).toHaveValue('Kowalski')
+
+  // fillCheckoutForm also sets the test email, so the teardown finds the order
   await fillCheckoutForm(page)
   await page.getByRole('button', { name: 'Place order' }).click()
   await expect(page.getByRole('heading', { name: 'Thank you, Jan!' })).toBeVisible()
@@ -103,9 +109,11 @@ test('signed-in user finds the order in their order history', async ({ page }) =
   await expect(order).toContainText('Voltix Beat Go × 2')
   await expect(order).toContainText('Placed')
 
-  // And links back to the order's page
+  // And links back to the order's page, now without the thank-you
   await order.getByRole('link', { name: /View order/ }).click()
   await expect(page).toHaveURL(/\/order\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { level: 1, name: /^Order [0-9A-F]{8}$/ })).toBeVisible()
+  await expect(page.getByText('Thank you')).toBeHidden()
 })
 
 async function fillCheckoutForm(page: Page) {

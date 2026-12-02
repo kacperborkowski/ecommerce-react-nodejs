@@ -1,17 +1,9 @@
 import { Link } from 'react-router'
 import { formatPrice } from '@/shared/lib/formatPrice'
 import { pluralize } from '@/shared/lib/pluralize'
-import type { OrderStatus, OrderSummary } from '../types'
+import { ORDER_STATUS_LABELS, formatOrderDate, formatOrderNumber } from '../lib/orderDisplay'
+import type { OrderSummary } from '../types'
 import styles from './OrderHistory.module.css'
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  placed: 'Placed',
-  paid: 'Paid',
-  shipped: 'Shipped',
-  cancelled: 'Cancelled',
-}
-
-const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' })
 
 type OrderHistoryProps = {
   orders: OrderSummary[]
@@ -21,23 +13,20 @@ export function OrderHistory({ orders }: OrderHistoryProps) {
   return (
     <ul className={styles.list}>
       {orders.map((order) => {
-        // The same short number as on the confirmation page
-        const orderNumber = order.id.slice(0, 8).toUpperCase()
+        const orderNumber = formatOrderNumber(order.id)
 
         return (
           <li key={order.id} className={styles.order}>
             <div className={styles.header}>
               <h2 className={styles.number}>Order {orderNumber}</h2>
               <span className={`${styles.status} ${styles[order.status]}`}>
-                {STATUS_LABELS[order.status]}
+                {ORDER_STATUS_LABELS[order.status]}
               </span>
             </div>
 
             <p className={styles.meta}>
               {/* <time> lets browsers and screen readers understand the date */}
-              <time dateTime={order.createdAt}>
-                {dateFormatter.format(new Date(order.createdAt))}
-              </time>
+              <time dateTime={order.createdAt}>{formatOrderDate(order.createdAt)}</time>
               {' · '}
               {pluralize(order.totalQuantity, 'item', 'items')}
             </p>

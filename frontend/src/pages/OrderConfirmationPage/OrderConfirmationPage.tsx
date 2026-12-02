@@ -1,10 +1,23 @@
-import { Link, useParams } from 'react-router'
-import { OrderTotals, useCheckoutOptions, useOrder } from '@/modules/checkout'
+import { Link, useLocation, useParams } from 'react-router'
+import {
+  ORDER_STATUS_LABELS,
+  OrderTotals,
+  formatOrderDate,
+  formatOrderNumber,
+  useCheckoutOptions,
+  useOrder,
+} from '@/modules/checkout'
 import { ApiError } from '@/shared/api/client'
 import styles from './OrderConfirmationPage.module.css'
 
 export function OrderConfirmationPage() {
   const { id = '' } = useParams()
+  // Set by the checkout page right after a purchase. Opened later (e.g. from
+  // the order history), the page shows the order without the thank-you.
+  const location = useLocation()
+  const state: unknown = location.state
+  const justPlaced =
+    typeof state === 'object' && state !== null && 'justPlaced' in state && state.justPlaced === true
   const { data: order, isPending, error } = useOrder(id)
   // Only for readable names like "Parcel locker"; ids are shown if it fails
   const { data: options } = useCheckoutOptions()
@@ -34,21 +47,32 @@ export function OrderConfirmationPage() {
   const paymentLabel =
     options?.paymentMethods.find((method) => method.id === order.paymentMethod)?.label ??
     order.paymentMethod
-  // A short, readable order number from the UUID, e.g. "49379838"
-  const orderNumber = order.id.slice(0, 8).toUpperCase()
+  const orderNumber = formatOrderNumber(order.id)
 
   return (
     <div className={`container ${styles.page}`}>
       <title>{`Order ${orderNumber} – Shop`}</title>
 
-      <header className={styles.header}>
-        <span className={styles.badge}>Order placed</span>
-        <h1 className={styles.title}>Thank you, {order.customer.firstName}!</h1>
-        <p className={styles.lead}>
-          Your order number is <strong>{orderNumber}</strong>. Keep this page's link to check
-          your order later.
-        </p>
-      </header>
+      {justPlaced ? (
+        <header className={styles.header}>
+          <span className={styles.badge}>Order placed</span>
+          <h1 className={styles.title}>Thank you, {order.customer.firstName}!</h1>
+          <p className={styles.lead}>
+            Your order number is <strong>{orderNumber}</strong>. Keep this page's link to check
+            your order later.
+          </p>
+        </header>
+      ) : (
+        <header className={styles.header}>
+          <span className={`${styles.badge} ${styles.neutral}`}>
+            {ORDER_STATUS_LABELS[order.status]}
+          </span>
+          <h1 className={styles.title}>Order {orderNumber}</h1>
+          <p className={styles.lead}>
+            Placed on <time dateTime={order.createdAt}>{formatOrderDate(order.createdAt)}</time>
+          </p>
+        </header>
+      )}
 
       <div className={styles.layout}>
         <dl className={styles.details}>
