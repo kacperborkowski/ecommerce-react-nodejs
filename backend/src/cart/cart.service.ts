@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { DatabaseService } from '../database/database.service.js';
+import type { CartOwner } from './cart-owner.js';
 import { Cart, CartItem } from './cart.interface.js';
 
 const MAX_QUANTITY = 99;
@@ -15,13 +16,38 @@ type CartItemRow = Omit<CartItem, 'lineTotal'>;
 export class CartService {
   constructor(private readonly db: DatabaseService) {}
 
-  // A missing or unknown cart id simply means an empty cart. Viewing the cart
-  // doesn't create one, so visitors who never add anything leave no rows.
-  async getCart(cartId: string | undefined): Promise<Cart> {
-    if (!this.isValidId(cartId)) {
-      return this.toCart([]);
+  // No cart yet simply means an empty cart. Viewing the cart doesn't create
+  // one, so visitors who never add anything leave no rows.
+  async getCart(owner: CartOwner): Promise<Cart> {
+    const cartId = await this.findCartId(owner);
+    return cartId ? this.getCartById(cartId) : this.toCart([]);
+  }
+
+  // The id of the owner's cart, or undefined if they have none yet
+  async findCartId(owner: CartOwner): Promise<string | undefined> {
+    if (owner.userId !== null) {
+      const [cart] = await this.db.query<{ id: string }>(
+        'SELECT id FROM carts WHERE user_id = $1',
+        [owner.userId],
+      );
+      return cart?.id;
     }
 
+    if (!this.isValidId(owner.guestCartId)) {
+      return undefined;
+    }
+
+    // Only a cart without an account. Otherwise someone who copied the cookie
+    // of a signed-in user (or the same browser after logging out) could see
+    // and change that user's cart.
+    const [cart] = await this.db.query<{ id: string }>(
+      'SELECT id FROM carts WHERE id = $1 AND user_id IS NULL',
+      [owner.guestCartId],
+    );
+    return cart?.id;
+  }
+
+  private async getCartById(cartId: string): Promise<Cart> {
     // JOIN takes the current name and price from products for every item
     const rows = await this.db.query<CartItemRow>(
       `SELECT p.id AS "productId", p.slug, p.name, p.brand,
@@ -37,9 +63,9 @@ export class CartService {
   }
 
   // Adds a product, or increases its quantity if it's already in the cart.
-  // Returns the cart id too, because a new cart may have been created.
+  // Returns the cart id too, because a new guest cart needs a cookie.
   async addItem(
-    cartId: string | undefined,
+    owner: CartOwner,
     productId: number,
     quantity = 1,
   ): Promise<{ cartId: string; cart: Cart }> {
@@ -57,7 +83,7 @@ export class CartService {
       throw this.stockLimitError(limit);
     }
 
-    const id = await this.findOrCreateCart(cartId);
+    const id = await this.findOrCreateCart(owner);
 
     // ON CONFLICT: the product is already in this cart (same primary key), so
     // add to its quantity instead of inserting a second row.
@@ -82,16 +108,16 @@ export class CartService {
     }
 
     await this.touchCart(id);
-    return { cartId: id, cart: await this.getCart(id) };
+    return { cartId: id, cart: await this.getCartById(id) };
   }
 
   // Sets the quantity of a product that is already in the cart
   async updateItem(
-    cartId: string | undefined,
+    owner: CartOwner,
     productId: number,
     quantity: number,
   ): Promise<Cart> {
-    const id = this.requireCartId(cartId, productId);
+    const id = await this.requireCartId(owner, productId);
 
     const [item] = await this.db.query<{ stock: number }>(
       `SELECT p.stock
@@ -117,14 +143,11 @@ export class CartService {
     );
 
     await this.touchCart(id);
-    return this.getCart(id);
+    return this.getCartById(id);
   }
 
-  async removeItem(
-    cartId: string | undefined,
-    productId: number,
-  ): Promise<Cart> {
-    const id = this.requireCartId(cartId, productId);
+  async removeItem(owner: CartOwner, productId: number): Promise<Cart> {
+    const id = await this.requireCartId(owner, productId);
 
     // RETURNING tells us whether a row was actually deleted
     const deleted = await this.db.query(
@@ -138,13 +161,82 @@ export class CartService {
     }
 
     await this.touchCart(id);
-    return this.getCart(id);
+    return this.getCartById(id);
   }
 
-  // Changing an item needs an existing cart: without a valid cookie there is
-  // nothing to change
-  private requireCartId(cartId: string | undefined, productId: number): string {
-    if (!this.isValidId(cartId)) {
+  // Moves a guest cart into the account's cart after signing in, in one
+  // transaction: either everything moves, or nothing changes.
+  async mergeGuestCart(userId: number, guestCartId: string): Promise<void> {
+    if (!this.isValidId(guestCartId)) {
+      return;
+    }
+
+    await this.db.transaction(async (tx) => {
+      // FOR UPDATE locks the guest cart. If two requests try to merge it at
+      // the same moment (e.g. the header and the cart page load together),
+      // the second one waits, then finds it already merged and does nothing.
+      const [guestCart] = await tx.query<{ id: string }>(
+        'SELECT id FROM carts WHERE id = $1 AND user_id IS NULL FOR UPDATE',
+        [guestCartId],
+      );
+      if (!guestCart) {
+        return;
+      }
+
+      const [userCart] = await tx.query<{ id: string }>(
+        'SELECT id FROM carts WHERE user_id = $1 FOR UPDATE',
+        [userId],
+      );
+
+      // The account has no cart yet: the guest cart simply becomes its cart
+      if (!userCart) {
+        await tx.query(
+          'UPDATE carts SET user_id = $2, updated_at = now() WHERE id = $1',
+          [guestCartId, userId],
+        );
+        return;
+      }
+
+      // Both carts exist: copy the guest items into the account's cart.
+      // A product that is in both gets the quantities added up, but not above
+      // the stock (or 99). If one of the carts already had more than the
+      // stock allows, that larger quantity is kept: we don't silently take
+      // away what the user chose, checkout will ask them to fix it.
+      await tx.query(
+        `INSERT INTO cart_items (cart_id, product_id, quantity)
+         SELECT $1, product_id, quantity
+         FROM cart_items
+         WHERE cart_id = $2
+         ON CONFLICT (cart_id, product_id) DO UPDATE
+           SET quantity = LEAST(
+                 cart_items.quantity + EXCLUDED.quantity,
+                 GREATEST(
+                   (SELECT stock FROM products WHERE id = EXCLUDED.product_id),
+                   cart_items.quantity,
+                   EXCLUDED.quantity
+                 ),
+                 ${MAX_QUANTITY}
+               ),
+               updated_at = now()`,
+        [userCart.id, guestCartId],
+      );
+
+      // The guest cart and its items (ON DELETE CASCADE) are no longer needed
+      await tx.query('DELETE FROM carts WHERE id = $1', [guestCartId]);
+      await tx.query('UPDATE carts SET updated_at = now() WHERE id = $1', [
+        userCart.id,
+      ]);
+    });
+  }
+
+  // Changing an item needs an existing cart: without one there is nothing
+  // to change
+  private async requireCartId(
+    owner: CartOwner,
+    productId: number,
+  ): Promise<string> {
+    const cartId = await this.findCartId(owner);
+    if (!cartId) {
       throw this.itemNotFoundError(productId);
     }
     return cartId;
@@ -154,13 +246,22 @@ export class CartService {
     return new NotFoundException(`Product ${productId} is not in the cart`);
   }
 
-  private async findOrCreateCart(cartId: string | undefined): Promise<string> {
-    if (this.isValidId(cartId)) {
+  private async findOrCreateCart(owner: CartOwner): Promise<string> {
+    const existing = await this.findCartId(owner);
+    if (existing) {
+      return existing;
+    }
+
+    if (owner.userId !== null) {
+      // ON CONFLICT: if another request created the account's cart a moment
+      // ago, use that one. UNIQUE (user_id) guarantees there is only one.
       const [cart] = await this.db.query<{ id: string }>(
-        'SELECT id FROM carts WHERE id = $1',
-        [cartId],
+        `INSERT INTO carts (user_id) VALUES ($1)
+         ON CONFLICT (user_id) DO UPDATE SET updated_at = now()
+         RETURNING id`,
+        [owner.userId],
       );
-      if (cart) return cart.id;
+      return cart.id;
     }
 
     // DEFAULT VALUES: every column uses its default, including a new UUID

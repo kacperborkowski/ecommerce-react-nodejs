@@ -11,50 +11,65 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { readCartId, setCartCookie } from './cart-cookie.js';
+import { setCartCookie } from './cart-cookie.js';
+import { CartOwnerResolver } from './cart-owner.js';
 import { Cart } from './cart.interface.js';
 import { CartService } from './cart.service.js';
 import { AddCartItemDto } from './dto/add-cart-item.dto.js';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto.js';
 
+// Every endpoint works for guests (cart in a cookie) and signed-in users
+// (cart of the account). passthrough: true lets us set or clear a cookie and
+// still return the cart as JSON.
 @Controller('cart')
 export class CartController {
-  constructor(private readonly cartService: CartService) {}
+  constructor(
+    private readonly cartService: CartService,
+    private readonly cartOwner: CartOwnerResolver,
+  ) {}
 
   // GET /api/cart
   @Get()
-  getCart(@Req() req: Request): Promise<Cart> {
-    return this.cartService.getCart(readCartId(req));
+  async getCart(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Cart> {
+    return this.cartService.getCart(await this.cartOwner.resolve(req, res));
   }
 
   // POST /api/cart/items  { "productId": 3, "quantity": 1 }
-  // passthrough: true lets us set a cookie and still return the cart as JSON
   @Post('items')
   async addItem(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Body() body: AddCartItemDto,
   ): Promise<Cart> {
+    const owner = await this.cartOwner.resolve(req, res);
     const { cartId, cart } = await this.cartService.addItem(
-      readCartId(req),
+      owner,
       body.productId,
       body.quantity,
     );
 
-    setCartCookie(res, cartId);
+    // A guest's browser has to remember the cart. A signed-in user's cart is
+    // found through the account, so no cookie is needed.
+    if (owner.userId === null) {
+      setCartCookie(res, cartId);
+    }
     return cart;
   }
 
   // PATCH /api/cart/items/3  { "quantity": 2 }
   // ParseIntPipe turns "3" from the URL into a number, or returns 400
   @Patch('items/:productId')
-  updateItem(
+  async updateItem(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Param('productId', ParseIntPipe) productId: number,
     @Body() body: UpdateCartItemDto,
   ): Promise<Cart> {
     return this.cartService.updateItem(
-      readCartId(req),
+      await this.cartOwner.resolve(req, res),
       productId,
       body.quantity,
     );
@@ -62,10 +77,14 @@ export class CartController {
 
   // DELETE /api/cart/items/3
   @Delete('items/:productId')
-  removeItem(
+  async removeItem(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Param('productId', ParseIntPipe) productId: number,
   ): Promise<Cart> {
-    return this.cartService.removeItem(readCartId(req), productId);
+    return this.cartService.removeItem(
+      await this.cartOwner.resolve(req, res),
+      productId,
+    );
   }
 }
