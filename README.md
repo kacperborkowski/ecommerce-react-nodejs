@@ -287,6 +287,7 @@ An order goes `placed` → `paid` → `shipped`, and can be `cancelled` until it
 │       ├── pages/            # sign in, orders, order, products
 │       ├── modules/          # auth, orders, products (API calls and hooks)
 │       └── shared/           # API client, price formatting (copied from the shop)
+├── shop/                     # the shop rewritten in Next.js (in progress, port 5190)
 └── frontend/                 # React app (the shop)
     └── src/
         ├── app/              # router, providers, root layout
@@ -296,6 +297,17 @@ An order goes `placed` → `paid` → `shipped`, and can be `cancelled` until it
 ```
 
 Each frontend module exposes its public API through `index.ts`. Pages import from modules, never the other way round.
+
+## Next.js version (in progress)
+
+The shop is being rewritten in Next.js in `shop/`, page by page, next to the current `frontend/`, which keeps working until the new one does everything. Product pages are rendered on the server, so their content is in the HTML for search engines. Ready so far: the layout, header and home page. To try it (with the backend running), in the `shop` folder:
+
+```bash
+npm install
+npm run dev
+```
+
+and open http://localhost:5190.
 
 ## Design decisions
 

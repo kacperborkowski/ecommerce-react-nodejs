@@ -90,6 +90,33 @@ jobs:
       # tsc -b (type check) + vite build
       - run: npm run build
 
+  shop:
+    name: Next.js shop (lint, type check, build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: shop
+
+    # No backend here: product data is loaded per request, not at build time
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: shop/package-lock.json
+
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
   admin:
     name: Admin app (lint, type check, build)
     runs-on: ubuntu-latest
