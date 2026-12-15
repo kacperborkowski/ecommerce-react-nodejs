@@ -34,3 +34,32 @@ test('search, filter by brand and sort the results', async ({ page }) => {
   await page.goBack()
   await expect(productNames).toHaveText(['Voltix Watch 5', 'Voltix Watch 5 Classic'])
 })
+
+test('browse all products page by page', async ({ page }) => {
+  await page.goto('/search')
+  await expect(page.getByText('20 products')).toBeVisible()
+
+  const productNames = page.getByRole('heading', { level: 3 })
+  const pages = page.getByRole('navigation', { name: 'Pages' })
+  await expect(productNames).toHaveCount(12)
+  await expect(pages.getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
+
+  // Page 2 has the remaining 8, and its address can be shared
+  await pages.getByRole('link', { name: /Next/ }).click()
+  await expect(page).toHaveURL('/search?page=2')
+  await expect(productNames).toHaveCount(8)
+  await expect(pages.getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByText('20 products')).toBeVisible()
+
+  // A new filter gives a new list, so it starts again from page 1
+  await page.getByRole('radio', { name: /laptops/i }).click()
+  await expect(page).toHaveURL('/search?category=laptops')
+  await expect(productNames).toHaveCount(5)
+  // Everything fits on one page, so there are no page links
+  await expect(pages).toBeHidden()
+
+  // The back button returns to page 2 of all products
+  await page.goBack()
+  await expect(page).toHaveURL('/search?page=2')
+  await expect(productNames).toHaveCount(8)
+})
