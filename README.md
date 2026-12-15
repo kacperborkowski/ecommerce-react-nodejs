@@ -130,6 +130,7 @@ Backend (`backend` folder):
 | `npm run db:rollback` | rolls back the last migration |
 | `npm run db:status` | shows applied and pending migrations |
 | `npm run db:seed` | loads the demo products (safe to run again) |
+| `npm run admin:grant -- email` | gives an existing account the admin role (`--revoke` takes it away) |
 
 Frontend (`frontend` folder):
 
@@ -225,6 +226,25 @@ A logged-in browser is identified by an `httpOnly` cookie `sessionId` (a random 
 
 Emails are saved in lower case, so `Jan@Example.com` and `jan@example.com` are one account.
 
+### Admin
+
+Every account has a role: `customer` (everyone who signs up) or `admin`. There is no endpoint that makes admins; give an existing account the role from the `backend` folder:
+
+```bash
+npm run admin:grant -- jan@example.com
+```
+
+`--revoke` at the end takes the role away. The endpoints below answer `401` without signing in and `403` for customers.
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/admin/orders` | all orders, newest first: `?status=placed`, `?page=2`, `?pageSize=50` (up to 100, default 20) |
+| `GET /api/admin/orders/:id` | the whole order, with items and address |
+| `PATCH /api/admin/orders/:id` | change the status: `{ "status": "paid" }` |
+| `PATCH /api/admin/products/:id` | change any of `name`, `description`, `price` (grosze) and `stock`: `{ "price": 179900, "stock": 10 }` |
+
+An order goes `placed` → `paid` → `shipped`, and can be `cancelled` until it's shipped. Other changes return `409`. Cancelling puts the ordered pieces back in stock. Products are listed with the shop's `GET /api/products`.
+
 ## Project structure
 
 ```
@@ -237,7 +257,8 @@ Emails are saved in lower case, so `Jan@Example.com` and `jan@example.com` are o
 │   ├── src/products/         # products: list, search, filters, facets
 │   ├── src/cart/             # cart of a guest or an account
 │   ├── src/orders/           # checkout options and orders
-│   ├── src/auth/             # registration, login, sessions
+│   ├── src/auth/             # registration, login, sessions, roles
+│   ├── src/admin/            # admin API: all orders, editing products
 │   └── test/                 # API tests against the database
 ├── e2e/                      # Playwright tests of the whole shop in a browser
 └── frontend/                 # React app

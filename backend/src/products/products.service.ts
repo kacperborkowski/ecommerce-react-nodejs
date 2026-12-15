@@ -13,7 +13,7 @@ import {
 // Columns returned to the API. Shared by all queries, so every endpoint
 // returns products in the same shape.
 // image_url AS "imageUrl": the column is snake_case in SQL, the API uses camelCase
-const PRODUCT_COLUMNS =
+export const PRODUCT_COLUMNS =
   'id, slug, name, brand, category, description, price, stock, image_url AS "imageUrl"';
 
 // The filtering part of the query string as a plain object type (the DTO is a

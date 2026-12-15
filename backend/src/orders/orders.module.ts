@@ -11,5 +11,7 @@ import { OrdersService } from './orders.service.js';
   imports: [AuthModule, CartModule],
   controllers: [CheckoutController, OrdersController],
   providers: [OrdersService],
+  // The admin panel shows orders the same way as the shop
+  exports: [OrdersService],
 })
 export class OrdersModule {}
