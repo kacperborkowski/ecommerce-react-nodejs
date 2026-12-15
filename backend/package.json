@@ -23,7 +23,8 @@
     "db:migrate": "dbmate --no-dump-schema up",
     "db:rollback": "dbmate --no-dump-schema rollback",
     "db:status": "dbmate status",
-    "db:seed": "node --env-file=.env db/seed.mjs"
+    "db:seed": "node --env-file=.env db/seed.mjs",
+    "admin:grant": "node --env-file=.env db/grant-admin.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
