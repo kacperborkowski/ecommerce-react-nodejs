@@ -4,7 +4,8 @@ import styles from './HomePage.module.css'
 const FEATURED_PRODUCTS_COUNT = 10
 
 export function HomePage() {
-  const { data: products, isPending, isError } = useProducts()
+  // Only as many products as the carousel shows
+  const { data, isPending, isError } = useProducts({ pageSize: FEATURED_PRODUCTS_COUNT })
 
   return (
     <div className={`container ${styles.page}`}>
@@ -18,12 +19,7 @@ export function HomePage() {
           Could not load products. Please try again later.
         </p>
       )}
-      {products && (
-        <ProductCarousel
-          title="Featured products"
-          products={products.slice(0, FEATURED_PRODUCTS_COUNT)}
-        />
-      )}
+      {data && <ProductCarousel title="Featured products" products={data.items} />}
     </div>
   )
 }

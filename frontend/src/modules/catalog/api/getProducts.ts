@@ -1,6 +1,6 @@
 import { apiGet } from '@/shared/api/client'
-import type { Product, ProductsQuery } from '../types'
+import type { ProductPage, ProductsQuery } from '../types'
 
-export function getProducts(query: ProductsQuery = {}): Promise<Product[]> {
-  return apiGet<Product[]>('/products', query)
+export function getProducts(query: ProductsQuery = {}): Promise<ProductPage> {
+  return apiGet<ProductPage>('/products', query)
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router'
+import { useSearchParams, type To } from 'react-router'
 import {
   PRODUCT_CATEGORIES,
   PRODUCT_SORTS,
@@ -9,7 +9,7 @@ import {
 } from '../types'
 
 // Filters as they live in the URL, e.g.
-// /search?q=watch&category=smartwatches&brand=Voltix&brand=Aurel&minPrice=1000&sort=price_asc
+// /search?q=watch&category=smartwatches&brand=Voltix&brand=Aurel&minPrice=1000&sort=price_asc&page=2
 // Prices are in whole PLN, because people read and share these links.
 export type ProductFilters = {
   q: string
@@ -18,6 +18,8 @@ export type ProductFilters = {
   minPrice?: number
   maxPrice?: number
   sort?: ProductSort
+  // The page of results, from 1. Not in the URL for page 1.
+  page: number
 }
 
 // The URL can be edited by hand, so unknown values are ignored instead of
@@ -32,6 +34,12 @@ function parsePrice(value: string | null): number | undefined {
   return Number.isFinite(price) && price >= 0 ? price : undefined
 }
 
+// A whole number from 1, anything else means the first page
+function parsePage(value: string | null): number {
+  const page = Number(value)
+  return Number.isInteger(page) && page >= 1 ? page : 1
+}
+
 function parseFilters(searchParams: URLSearchParams): ProductFilters {
   return {
     q: searchParams.get('q')?.trim() ?? '',
@@ -40,6 +48,7 @@ function parseFilters(searchParams: URLSearchParams): ProductFilters {
     minPrice: parsePrice(searchParams.get('minPrice')),
     maxPrice: parsePrice(searchParams.get('maxPrice')),
     sort: oneOf(PRODUCT_SORTS, searchParams.get('sort')),
+    page: parsePage(searchParams.get('page')),
   }
 }
 
@@ -52,6 +61,8 @@ function toSearchParams(filters: ProductFilters): URLSearchParams {
   if (filters.minPrice !== undefined) searchParams.set('minPrice', String(filters.minPrice))
   if (filters.maxPrice !== undefined) searchParams.set('maxPrice', String(filters.maxPrice))
   if (filters.sort) searchParams.set('sort', filters.sort)
+  // Page 1 is the default, so its links stay short: /search?q=watch
+  if (filters.page > 1) searchParams.set('page', String(filters.page))
 
   return searchParams
 }
@@ -75,6 +86,8 @@ export function toProductsQuery(filters: ProductFilters): ProductsQuery {
     ...filters,
     minPrice: toGrosze(filters.minPrice),
     maxPrice: toGrosze(filters.maxPrice),
+    // Left out for page 1, so /search and /search?page=1 share one cache entry
+    page: filters.page > 1 ? filters.page : undefined,
   }
 }
 
@@ -98,7 +111,10 @@ export function useProductFilters() {
     changes: Partial<ProductFilters> | ((current: ProductFilters) => Partial<ProductFilters>),
   ) => {
     const current = latestFilters.current
-    const next = { ...current, ...(typeof changes === 'function' ? changes(current) : changes) }
+    const resolved = typeof changes === 'function' ? changes(current) : changes
+    // A new filter or sort order gives a different list, so start again from
+    // page 1. Page 5 of the old list may not even exist in the new one.
+    const next = { ...current, page: 1, ...resolved }
 
     latestFilters.current = next
     setSearchParams(toSearchParams(next))
@@ -116,5 +132,13 @@ export function useProductFilters() {
     }))
   }
 
-  return { filters, updateFilters, clearFilters }
+  // The address of another page of the same results, for the page links.
+  // Links (not buttons) can be opened in a new tab, and the back button works.
+  // { search } without a pathname stays on the current page (/search).
+  const pageLink = (page: number): To => {
+    const search = toSearchParams({ ...filters, page }).toString()
+    return { search: search ? `?${search}` : '' }
+  }
+
+  return { filters, updateFilters, clearFilters, pageLink }
 }

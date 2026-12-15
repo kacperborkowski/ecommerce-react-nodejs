@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import {
   FiltersPanel,
   hasActiveFilters,
@@ -10,18 +11,31 @@ import {
   useProducts,
 } from '@/modules/catalog'
 import { pluralize } from '@/shared/lib/pluralize'
+import { Pagination } from '@/shared/ui/Pagination'
 import styles from './SearchPage.module.css'
 
 export function SearchPage() {
-  const { filters, updateFilters, clearFilters } = useProductFilters()
-  const { q: query } = filters
+  const { filters, updateFilters, clearFilters, pageLink } = useProductFilters()
+  const { q: query, page } = filters
   const productsQuery = toProductsQuery(filters)
-  const { data: products, isPending, isError } = useProducts(productsQuery)
+  const { data, isPending, isError } = useProducts(productsQuery)
+  const products = data?.items
   // Counts for the filters panel. If they fail to load, the panel still works without them.
   const { data: facets } = useProductFacets(productsQuery)
   // On small screens the filters are hidden behind a button
   const [filtersOpen, setFiltersOpen] = useState(false)
   const filtersActive = hasActiveFilters(filters)
+
+  // After moving to another page, go back to the top, where the heading,
+  // the number of products and the new list start. Skipped on the first
+  // render, so opening the page doesn't jump.
+  const previousPage = useRef(page)
+  useEffect(() => {
+    if (previousPage.current !== page) {
+      window.scrollTo({ top: 0 })
+      previousPage.current = page
+    }
+  }, [page])
 
   return (
     <div className={`container ${styles.page}`}>
@@ -30,8 +44,9 @@ export function SearchPage() {
           <h1 className={styles.title}>
             {query ? `Search results for “${query}”` : 'All products'}
           </h1>
-          {products && (
-            <p className={styles.count}>{pluralize(products.length, 'product', 'products')}</p>
+          {data && (
+            // All matching products, not only the ones on this page
+            <p className={styles.count}>{pluralize(data.total, 'product', 'products')}</p>
           )}
         </div>
         <SortSelect value={filters.sort} onChange={(sort) => updateFilters({ sort })} />
@@ -69,7 +84,13 @@ export function SearchPage() {
               Could not load search results. Please try again later.
             </p>
           )}
-          {products?.length === 0 && (
+          {/* A page past the end, e.g. an old link: products exist, just not here */}
+          {data && data.items.length === 0 && data.total > 0 && (
+            <p className={styles.status}>
+              This page doesn't exist. <Link to={pageLink(1)}>Go to the first page</Link>
+            </p>
+          )}
+          {data?.total === 0 && (
             <div className={styles.empty}>
               <p className={styles.status}>
                 {filtersActive
@@ -83,7 +104,12 @@ export function SearchPage() {
               )}
             </div>
           )}
-          {products && products.length > 0 && <ProductGrid products={products} />}
+          {products && products.length > 0 && (
+            <>
+              <ProductGrid products={products} />
+              <Pagination page={page} totalPages={data.totalPages} linkTo={pageLink} />
+            </>
+          )}
         </section>
       </div>
     </div>

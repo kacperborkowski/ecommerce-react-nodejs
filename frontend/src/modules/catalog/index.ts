@@ -13,6 +13,7 @@ export type {
   Product,
   ProductCategory,
   ProductFacets,
+  ProductPage,
   ProductSort,
   ProductsQuery,
 } from './types'

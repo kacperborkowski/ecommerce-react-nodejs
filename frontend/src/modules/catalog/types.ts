@@ -29,6 +29,19 @@ export type ProductsQuery = {
   minPrice?: number
   maxPrice?: number
   sort?: ProductSort
+  // Counted from 1
+  page?: number
+  pageSize?: number
+}
+
+// Mirrors GET /api/products: one page of products. total counts every
+// product matching the filters, not only the ones on this page.
+export type ProductPage = {
+  items: Product[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
 }
 
 // One option in the filters panel, e.g. { value: 'Voltix', count: 6 }
