@@ -5,10 +5,15 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
-import { PRODUCT_CATEGORIES, PRODUCT_SORTS } from '../product.interface.js';
+import {
+  MAX_PAGE_SIZE,
+  PRODUCT_CATEGORIES,
+  PRODUCT_SORTS,
+} from '../product.interface.js';
 import type { ProductCategory, ProductSort } from '../product.interface.js';
 
 // Describes and validates the query string of GET /api/products, e.g.
@@ -52,4 +57,21 @@ export class SearchProductsDto {
   @IsOptional()
   @IsIn(PRODUCT_SORTS)
   sort?: ProductSort;
+
+  // Which page of results, counted from 1
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  page?: number;
+
+  // Products per page. The upper limit stops anyone from asking for the
+  // whole catalog in one request.
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_PAGE_SIZE)
+  pageSize?: number;
 }

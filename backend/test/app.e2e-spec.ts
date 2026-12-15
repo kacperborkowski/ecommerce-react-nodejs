@@ -30,21 +30,94 @@ describe('Products API (e2e)', () => {
       .query({ q })
       .expect(200);
 
-    return (response.body as { name: string }[]).map((product) => product.name);
+    return namesOf(response.body);
   };
 
-  it('GET /api/products returns the product list', async () => {
+  // Names from one page of GET /api/products. All filtered lists in these
+  // tests fit on the first page (12 products).
+  function namesOf(body: unknown): string[] {
+    return (body as { items: { name: string }[] }).items.map(
+      (product) => product.name,
+    );
+  }
+
+  it('GET /api/products returns the first page of products', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/products')
       .expect(200);
 
-    expect(response.body).toHaveLength(20);
-    expect(response.body[0]).toMatchObject({
+    expect(response.body).toMatchObject({
+      total: 20,
+      page: 1,
+      pageSize: 12,
+      totalPages: 2,
+    });
+    expect(response.body.items).toHaveLength(12);
+    expect(response.body.items[0]).toMatchObject({
       slug: 'voltix-nova-12',
       name: 'Voltix Nova 12',
       price: 249900,
     });
-    expect(typeof response.body[0].id).toBe('number');
+    expect(typeof response.body.items[0].id).toBe('number');
+  });
+
+  describe('pagination', () => {
+    const getPage = async (query: string) => {
+      const response = await request(app.getHttpServer())
+        .get(`/api/products?${query}`)
+        .expect(200);
+      return response.body as {
+        items: { id: number }[];
+        total: number;
+        totalPages: number;
+      };
+    };
+
+    it('splits all products into pages without gaps or repeats', async () => {
+      const first = await getPage('pageSize=8&page=1');
+      const second = await getPage('pageSize=8&page=2');
+      const third = await getPage('pageSize=8&page=3');
+
+      expect([first, second, third].map((page) => page.items.length)).toEqual([
+        8, 8, 4,
+      ]);
+      expect(first.totalPages).toBe(3);
+
+      const ids = [...first.items, ...second.items, ...third.items].map(
+        (product) => product.id,
+      );
+      expect(new Set(ids).size).toBe(20);
+    });
+
+    it('pages a filtered and sorted list, counting only matching products', async () => {
+      const page = await getPage(
+        'category=smartphones&sort=price_desc&pageSize=2&page=2',
+      );
+
+      expect(namesOf(page)).toEqual(['Voltix Nova 12', 'Nordia X5']);
+      expect(page).toMatchObject({ total: 5, totalPages: 3 });
+    });
+
+    it('returns no products after the last page, with the right totals', async () => {
+      const page = await getPage('page=99');
+
+      expect(page.items).toEqual([]);
+      expect(page).toMatchObject({ total: 20, totalPages: 2 });
+    });
+
+    it('returns 400 for an invalid page or page size', async () => {
+      for (const query of [
+        'page=0',
+        'page=abc',
+        'page=1.5',
+        'pageSize=0',
+        'pageSize=49',
+      ]) {
+        await request(app.getHttpServer())
+          .get(`/api/products?${query}`)
+          .expect(400);
+      }
+    });
   });
 
   describe('search by name', () => {
@@ -77,7 +150,11 @@ describe('Products API (e2e)', () => {
 
     it('is safe against SQL injection', async () => {
       expect(await searchNames("'; DROP TABLE products; --")).toEqual([]);
-      expect(await searchNames('')).toHaveLength(20);
+
+      const all = await request(app.getHttpServer())
+        .get('/api/products')
+        .expect(200);
+      expect(all.body.total).toBe(20);
     });
   });
 
@@ -87,9 +164,7 @@ describe('Products API (e2e)', () => {
         .get(`/api/products?${query}`)
         .expect(200);
 
-      return (response.body as { name: string }[]).map(
-        (product) => product.name,
-      );
+      return namesOf(response.body);
     };
 
     it('filters by category', async () => {
@@ -153,9 +228,7 @@ describe('Products API (e2e)', () => {
         .get(`/api/products?${query}`)
         .expect(200);
 
-      return (response.body as { name: string }[]).map(
-        (product) => product.name,
-      );
+      return namesOf(response.body);
     };
 
     it('sorts by price ascending and descending', async () => {

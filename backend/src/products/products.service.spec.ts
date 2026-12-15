@@ -10,7 +10,12 @@ describe('ProductsService', () => {
   const query = vi.fn();
 
   beforeEach(async () => {
-    query.mockReset().mockResolvedValue([]);
+    // findAll also asks for the total count, so that query needs a row
+    query
+      .mockReset()
+      .mockImplementation((sql: string) =>
+        Promise.resolve(sql.includes('count(*)') ? [{ total: 0 }] : []),
+      );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -27,32 +32,92 @@ describe('ProductsService', () => {
     return { sql: sql.replace(/\s+/g, ' '), params };
   };
 
-  it('returns rows from the database', async () => {
-    const rows = [{ id: 1, name: 'Voltix Nova 12' }];
-    query.mockResolvedValue(rows);
+  // findAll sends 2 queries in parallel; find one by a piece of its SQL
+  const callFor = (fragment: string) => {
+    const calls = query.mock.calls as [string, unknown[]][];
+    const call = calls.find(([sql]) => sql.includes(fragment));
+    if (!call) throw new Error(`No query containing "${fragment}"`);
+    return { sql: call[0].replace(/\s+/g, ' '), params: call[1] };
+  };
+  const productsQuery = () => callFor('LIMIT');
+  const countQuery = () => callFor('count(*)');
 
-    await expect(service.findAll()).resolves.toBe(rows);
+  it('returns one page of rows with the totals', async () => {
+    const rows = [{ id: 1, name: 'Voltix Nova 12' }];
+    query.mockImplementation((sql: string) =>
+      Promise.resolve(sql.includes('count(*)') ? [{ total: 25 }] : rows),
+    );
+
+    await expect(service.findAll()).resolves.toEqual({
+      items: rows,
+      total: 25,
+      page: 1,
+      pageSize: 12,
+      totalPages: 3,
+    });
+  });
+
+  describe('pagination', () => {
+    it('shows the first 12 products by default', async () => {
+      await service.findAll();
+
+      expect(productsQuery().sql).toContain('LIMIT $1 OFFSET $2');
+      expect(productsQuery().params).toEqual([12, 0]);
+    });
+
+    it('skips the products of the earlier pages', async () => {
+      await service.findAll({ page: 3, pageSize: 5 });
+
+      expect(productsQuery().params).toEqual([5, 10]);
+    });
+
+    it('numbers LIMIT and OFFSET after the filter parameters', async () => {
+      await service.findAll({ category: 'laptops', page: 2 });
+
+      expect(productsQuery().sql).toContain(
+        'WHERE category = $1 ORDER BY id LIMIT $2 OFFSET $3',
+      );
+      expect(productsQuery().params).toEqual(['laptops', 12, 12]);
+    });
+
+    it('counts all matching products with the same filters, without paging', async () => {
+      await service.findAll({ category: 'laptops', page: 2 });
+
+      expect(countQuery().sql).toContain('WHERE category = $1');
+      expect(countQuery().sql).not.toContain('LIMIT');
+      expect(countQuery().params).toEqual(['laptops']);
+    });
+
+    it('reports one page when nothing matches', async () => {
+      await expect(service.findAll({ q: 'nothing' })).resolves.toMatchObject({
+        items: [],
+        total: 0,
+        totalPages: 1,
+      });
+    });
   });
 
   it('selects all products without a WHERE clause for an empty query', async () => {
     await service.findAll({ q: '   ' });
 
-    expect(lastCall().sql).not.toContain('WHERE');
-    expect(lastCall().params).toEqual([]);
+    expect(productsQuery().sql).not.toContain('WHERE');
+    expect(countQuery().params).toEqual([]);
   });
 
   it('adds one ILIKE condition per word', async () => {
     await service.findAll({ q: ' nova  pro ' });
 
-    expect(lastCall().sql).toContain('WHERE name ILIKE $1 AND name ILIKE $2');
-    expect(lastCall().params).toEqual(['%nova%', '%pro%']);
+    expect(productsQuery().sql).toContain(
+      'WHERE name ILIKE $1 AND name ILIKE $2',
+    );
+    expect(countQuery().params).toEqual(['%nova%', '%pro%']);
   });
 
   it('passes user input only as parameters, never inside the SQL', async () => {
     await service.findAll({ q: "'; DROP TABLE products; --" });
 
-    expect(lastCall().sql).not.toContain('DROP TABLE');
-    expect(lastCall().params).toEqual([
+    expect(productsQuery().sql).not.toContain('DROP TABLE');
+    expect(countQuery().params).toEqual([
       "%';%",
       '%DROP%',
       '%TABLE%',
@@ -64,7 +129,7 @@ describe('ProductsService', () => {
   it('escapes LIKE wildcards in the search phrase', async () => {
     await service.findAll({ q: '100%_off' });
 
-    expect(lastCall().params).toEqual(['%100\\%\\_off%']);
+    expect(countQuery().params).toEqual(['%100\\%\\_off%']);
   });
 
   it('combines all filters with AND, numbering parameters in order', async () => {
@@ -76,11 +141,11 @@ describe('ProductsService', () => {
       maxPrice: 200000,
     });
 
-    expect(lastCall().sql).toContain(
+    expect(productsQuery().sql).toContain(
       'WHERE name ILIKE $1 AND category = $2 AND brand = ANY($3)' +
         ' AND price >= $4 AND price <= $5',
     );
-    expect(lastCall().params).toEqual([
+    expect(countQuery().params).toEqual([
       '%watch%',
       'smartwatches',
       ['Voltix', 'Aurel'],
@@ -92,15 +157,15 @@ describe('ProductsService', () => {
   it('accepts a price limit of 0', async () => {
     await service.findAll({ maxPrice: 0 });
 
-    expect(lastCall().sql).toContain('WHERE price <= $1');
-    expect(lastCall().params).toEqual([0]);
+    expect(productsQuery().sql).toContain('WHERE price <= $1');
+    expect(countQuery().params).toEqual([0]);
   });
 
   describe('sorting', () => {
     it('uses the default catalog order without sort', async () => {
       await service.findAll();
 
-      expect(lastCall().sql).toMatch(/ORDER BY id$/);
+      expect(productsQuery().sql).toContain('ORDER BY id LIMIT');
     });
 
     it.each([
@@ -110,19 +175,12 @@ describe('ProductsService', () => {
     ] as const)('maps sort=%s to %s', async (sort, orderBy) => {
       await service.findAll({ sort });
 
-      expect(lastCall().sql).toMatch(new RegExp(`${orderBy}$`));
+      expect(productsQuery().sql).toContain(`${orderBy} LIMIT`);
     });
   });
 
   describe('getFacets', () => {
-    // getFacets sends 3 queries; find the one that groups by the given column
-    const callFor = (fragment: string) => {
-      const calls = query.mock.calls as [string, unknown[]][];
-      const call = calls.find(([sql]) => sql.includes(fragment));
-      if (!call) throw new Error(`No query containing "${fragment}"`);
-      return { sql: call[0].replace(/\s+/g, ' '), params: call[1] };
-    };
-
+    // getFacets sends 3 queries; callFor finds the one by a piece of its SQL
     beforeEach(() => {
       query.mockImplementation((sql: string) =>
         Promise.resolve(sql.includes('min(price)') ? [{ min: 1, max: 2 }] : []),

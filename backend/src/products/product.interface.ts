@@ -40,3 +40,16 @@ export interface ProductFacets {
   // Cheapest and most expensive matching product, null when nothing matches
   price: { min: number | null; max: number | null };
 }
+
+export const DEFAULT_PAGE_SIZE = 12;
+export const MAX_PAGE_SIZE = 48;
+
+// Response of GET /api/products: one page of products, plus what the page
+// numbers need. total counts every product matching the filters.
+export interface ProductPage {
+  items: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

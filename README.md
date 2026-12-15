@@ -151,14 +151,23 @@ Use the user and database names from your root `.env` if you changed them.
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/products` | all products |
+| `GET /api/products` | the first page of products (12 per page) |
 | `GET /api/products?q=nova pro` | products whose name contains every word of the query (case-insensitive) |
 | `GET /api/products?category=laptops` | filter by category: `smartphones`, `laptops`, `headphones`, `smartwatches` |
 | `GET /api/products?brand=Voltix&brand=Aurel` | filter by one or more brands |
 | `GET /api/products?minPrice=100000&maxPrice=200000` | filter by price range in grosze (limits included) |
 | `GET /api/products?sort=price_asc` | sort by `price_asc`, `price_desc` or `name_asc` |
+| `GET /api/products?page=2&pageSize=24` | another page; `pageSize` from 1 to 48, default 12 |
 
-All parameters can be combined, e.g. `?q=watch&brand=Aurel&sort=price_desc`. Invalid values return `400`.
+All parameters can be combined, e.g. `?q=watch&brand=Aurel&sort=price_desc&page=2`. Invalid values return `400`.
+
+The response is one page of products with the numbers needed for page links:
+
+```json
+{ "items": [ ... ], "total": 20, "page": 2, "pageSize": 12, "totalPages": 2 }
+```
+
+`total` counts every product that matches the filters, not only the ones on this page.
 
 | Endpoint | Description |
 |---|---|
@@ -247,6 +256,6 @@ Each frontend module exposes its public API through `index.ts`. Pages import fro
 - **Images stored as files, the database keeps only their address** (`image_url`). The backend serves them from `backend/public/images`; in a bigger shop the same column would point to a CDN or object storage. The product illustrations are simple SVGs made for this project (the brands are fictional).
 - **Sessions in the database instead of JWT.** The cookie holds a random token and the database keeps its SHA-256 hash, so logging out really ends the session on the server. Passwords are hashed with scrypt (built into Node.js) with a random salt per password.
 - **Prices in the smallest currency unit** (grosze, integers), so there are no floating-point rounding errors.
-- **Search state lives in the URL** (`/search?q=...`). Links can be shared, and the back button and page refresh work.
+- **Search state lives in the URL** (`/search?q=...&page=2`). Links can be shared, and the back button and page refresh work.
 - **Built-in `fetch` instead of axios**, wrapped in a small typed `apiGet` client. TanStack Query takes care of caching, loading and error states.
 - **No passwords in the repository.** Credentials live in `.env` files ignored by git; `.env.example` files show the format.

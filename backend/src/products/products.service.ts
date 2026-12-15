@@ -2,9 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import { SearchProductsDto } from './dto/search-products.dto.js';
 import {
+  DEFAULT_PAGE_SIZE,
   FacetValue,
   Product,
   ProductFacets,
+  ProductPage,
   ProductSort,
 } from './product.interface.js';
 
@@ -35,17 +37,43 @@ const ORDER_BY: Record<ProductSort | 'default', string> = {
 export class ProductsService {
   constructor(private readonly db: DatabaseService) {}
 
-  async findAll(filters: SearchProductsDto = {}): Promise<Product[]> {
+  async findAll(filters: SearchProductsDto = {}): Promise<ProductPage> {
     const { where, params } = this.buildWhere(filters);
     const orderBy = ORDER_BY[filters.sort ?? 'default'];
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    return this.db.query<Product>(
-      `SELECT ${PRODUCT_COLUMNS}
-       FROM products
-       ${where}
-       ORDER BY ${orderBy}`,
-      params,
-    );
+    // LIMIT: at most this many rows. OFFSET: skip this many first, e.g. page 3
+    // with 12 per page skips 24. The ORDER BY must be stable (it ends with
+    // id), otherwise a product could show up on two pages or on none.
+    const limit = `$${params.length + 1}`;
+    const offset = `$${params.length + 2}`;
+
+    // Two queries in parallel: one page of products, and how many products
+    // match in total (for "Page 2 of 5")
+    const [items, [{ total }]] = await Promise.all([
+      this.db.query<Product>(
+        `SELECT ${PRODUCT_COLUMNS}
+         FROM products
+         ${where}
+         ORDER BY ${orderBy}
+         LIMIT ${limit} OFFSET ${offset}`,
+        [...params, pageSize, (page - 1) * pageSize],
+      ),
+      this.db.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM products ${where}`,
+        params,
+      ),
+    ]);
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      // At least 1, so "Page 1 of 1" also works with no results
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
   }
 
   // Facets tell the filters panel which options exist and how many products

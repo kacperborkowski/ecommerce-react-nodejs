@@ -1,15 +1,15 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { SearchProductsDto } from './dto/search-products.dto.js';
-import { Product, ProductFacets } from './product.interface.js';
+import { Product, ProductFacets, ProductPage } from './product.interface.js';
 import { ProductsService } from './products.service.js';
 
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
-  // GET /api/products?q=nova
+  // GET /api/products?q=nova&page=2
   @Get()
-  findAll(@Query() query: SearchProductsDto): Promise<Product[]> {
+  findAll(@Query() query: SearchProductsDto): Promise<ProductPage> {
     return this.productsService.findAll(query);
   }
 
