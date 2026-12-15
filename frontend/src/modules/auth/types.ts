@@ -3,6 +3,8 @@ export type User = {
   email: string
   firstName: string
   lastName: string
+  // admin: may also use the admin panel
+  role: 'customer' | 'admin'
 }
 
 export type LoginRequest = {

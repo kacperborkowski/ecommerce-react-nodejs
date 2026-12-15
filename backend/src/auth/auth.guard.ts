@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
   createParamDecorator,
@@ -34,7 +35,23 @@ export class AuthGuard implements CanActivate {
   }
 }
 
-// The logged-in user in a method protected by AuthGuard:
+// For the admin API: like AuthGuard, but the user must also be an admin.
+// 401 Unauthorized = "we don't know who you are, sign in",
+// 403 Forbidden = "we know who you are, and you may not do this".
+@Injectable()
+export class AdminGuard extends AuthGuard {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    await super.canActivate(context);
+
+    const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (req.user.role !== 'admin') {
+      throw new ForbiddenException('Admins only');
+    }
+    return true;
+  }
+}
+
+// The logged-in user in a method protected by AuthGuard or AdminGuard:
 //   getMyOrders(@CurrentUser() user: User)
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext): User =>

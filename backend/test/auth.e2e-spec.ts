@@ -70,6 +70,8 @@ describe('Auth API (e2e)', () => {
       email,
       firstName: 'Jan',
       lastName: 'Kowalski',
+      // Everyone who signs up is a customer
+      role: 'customer',
     });
 
     const cookie = String(response.headers['set-cookie']);

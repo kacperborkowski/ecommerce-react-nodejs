@@ -13,7 +13,7 @@ import { SESSION_DURATION_DAYS } from './session-cookie.js';
 import { User } from './user.interface.js';
 
 const USER_COLUMNS =
-  'u.id, u.email, u.first_name AS "firstName", u.last_name AS "lastName"';
+  'u.id, u.email, u.first_name AS "firstName", u.last_name AS "lastName", u.role';
 
 // The same message for "no such email" and "wrong password", so the login
 // form doesn't reveal which emails have accounts
