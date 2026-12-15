@@ -25,7 +25,8 @@ export default async function globalTeardown() {
          SELECT oi.product_id, sum(oi.quantity)::int AS quantity
          FROM order_items oi
          JOIN orders o ON o.id = oi.order_id
-         WHERE o.email = $1
+         -- A cancelled order already gave its stock back (admin panel)
+         WHERE o.email = $1 AND o.status <> 'cancelled'
          GROUP BY oi.product_id
        ) AS ordered
        WHERE ordered.product_id = p.id`,

@@ -90,6 +90,28 @@ jobs:
       # tsc -b (type check) + vite build
       - run: npm run build
 
+  admin:
+    name: Admin app (lint, type check, build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: admin
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
   e2e:
     name: End-to-end tests (Playwright)
     runs-on: ubuntu-latest
@@ -119,6 +141,7 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
+            admin/package-lock.json
             e2e/package-lock.json
 
       - run: npm install -g npm@11
@@ -135,13 +158,17 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Install admin app
+        working-directory: admin
+        run: npm ci
+
       - name: Install Playwright and Chromium
         working-directory: e2e
         run: |
           npm ci
           npx playwright install --with-deps chromium
 
-      # Playwright starts the backend and the frontend itself (webServer)
+      # Playwright starts the backend, the shop and the admin app itself (webServer)
       - name: Run Playwright tests
         working-directory: e2e
         run: npm test

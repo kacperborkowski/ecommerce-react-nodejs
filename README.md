@@ -9,7 +9,8 @@ A simple online shop built as a portfolio project. It covers the whole shopping 
 - product page,
 - cart for guests (kept in a cookie) and for signed-in users (kept in the account, the same on every device),
 - user accounts: registration, sign-in and logout, order history,
-- checkout with delivery and payment methods, and an order confirmation page.
+- checkout with delivery and payment methods, and an order confirmation page,
+- admin panel (a separate React app): all orders with status changes, product prices and stock.
 
 The project runs locally only. Clone it, start the database in Docker and run the frontend and backend with a few commands.
 
@@ -18,6 +19,7 @@ The project runs locally only. Clone it, start the database in Docker and run th
 | Part | Technologies |
 |---|---|
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, CSS Modules |
+| Admin panel | React 19, TypeScript, Vite, React Router, TanStack Query, CSS Modules |
 | Backend | Node.js 22, NestJS, class-validator |
 | Database | PostgreSQL 18 in Docker, plain SQL with [`pg`](https://node-postgres.com), migrations with [dbmate](https://github.com/amacneil/dbmate) |
 | Tests | Vitest, supertest (backend unit and API tests), Playwright (end-to-end tests in a browser) |
@@ -82,6 +84,24 @@ npm run dev
 
 Open http://localhost:5173. During development Vite forwards `/api` requests to the backend.
 
+### 4. Run the admin panel (optional)
+
+The admin panel is a separate app. First make an admin: sign up in the shop, then in the `backend` folder give that account the admin role:
+
+```bash
+npm run admin:grant -- your@email.com
+```
+
+In a third terminal, in the `admin` folder:
+
+```bash
+cd admin
+npm install
+npm run dev
+```
+
+Open http://localhost:5180 and sign in with that account. The session cookie belongs to `localhost`, so if you're already signed in to the shop, you're signed in here too. Customers see an "Admins only" page.
+
 ## End-to-end tests (Playwright)
 
 The tests in `e2e/` click through the shop in a real browser: search with filters and sorting, the whole purchase from the search bar to the order confirmation, registration with signing in and out, and the order history of a signed-in user.
@@ -132,11 +152,11 @@ Backend (`backend` folder):
 | `npm run db:seed` | loads the demo products (safe to run again) |
 | `npm run admin:grant -- email` | gives an existing account the admin role (`--revoke` takes it away) |
 
-Frontend (`frontend` folder):
+Frontend (`frontend` folder) and admin panel (`admin` folder) have the same commands:
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | starts the dev server |
+| `npm run dev` | starts the dev server (shop on port 5173, admin panel on 5180) |
 | `npm run build` | type-checks and builds the production bundle |
 | `npm run lint` | linter |
 
@@ -260,8 +280,14 @@ An order goes `placed` → `paid` → `shipped`, and can be `cancelled` until it
 │   ├── src/auth/             # registration, login, sessions, roles
 │   ├── src/admin/            # admin API: all orders, editing products
 │   └── test/                 # API tests against the database
-├── e2e/                      # Playwright tests of the whole shop in a browser
-└── frontend/                 # React app
+├── e2e/                      # Playwright tests of the shop and the admin panel
+├── admin/                    # admin panel (separate React app, port 5180)
+│   └── src/
+│       ├── app/              # router, admin-only layout
+│       ├── pages/            # sign in, orders, order, products
+│       ├── modules/          # auth, orders, products (API calls and hooks)
+│       └── shared/           # API client, price formatting (copied from the shop)
+└── frontend/                 # React app (the shop)
     └── src/
         ├── app/              # router, providers, root layout
         ├── pages/            # one folder per route, built from modules
@@ -273,6 +299,7 @@ Each frontend module exposes its public API through `index.ts`. Pages import fro
 
 ## Design decisions
 
+- **The admin panel is a separate app.** Customers never download its code, it can have its own look and release cycle, and its access is checked on the server (`AdminGuard`), not only in the browser.
 - **Plain SQL instead of an ORM.** Queries are written by hand with parameters (`$1`), which protects against SQL injection. Migrations are plain SQL files.
 - **Images stored as files, the database keeps only their address** (`image_url`). The backend serves them from `backend/public/images`; in a bigger shop the same column would point to a CDN or object storage. The product illustrations are simple SVGs made for this project (the brands are fictional).
 - **Sessions in the database instead of JWT.** The cookie holds a random token and the database keeps its SHA-256 hash, so logging out really ends the session on the server. Passwords are hashed with scrypt (built into Node.js) with a random salt per password.

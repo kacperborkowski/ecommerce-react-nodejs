@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // End-to-end tests of the whole shop in a real browser:
-// frontend (Vite) → backend (NestJS) → database (PostgreSQL in Docker).
+// frontend and admin app (Vite) → backend (NestJS) → database (PostgreSQL in Docker).
 // The database must be running (docker compose up -d) with migrations and seed applied.
 export default defineConfig({
   testDir: './tests',
@@ -23,8 +23,8 @@ export default defineConfig({
 
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 
-  // Starts the backend and the frontend before the tests. If they're already
-  // running (e.g. you're developing), the running ones are used.
+  // Starts the backend, the shop and the admin app before the tests. If they're
+  // already running (e.g. you're developing), the running ones are used.
   webServer: [
     {
       command: 'npm run start:dev',
@@ -37,6 +37,13 @@ export default defineConfig({
       command: 'npm run dev',
       cwd: '../frontend',
       url: 'http://localhost:5173',
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+    {
+      command: 'npm run dev',
+      cwd: '../admin',
+      url: 'http://localhost:5180',
       reuseExistingServer: true,
       timeout: 120_000,
     },
