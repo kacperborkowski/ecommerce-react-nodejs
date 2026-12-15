@@ -1,6 +1,8 @@
 import { hashPassword, verifyPassword } from './password.js';
 
-describe('password hashing', () => {
+// scrypt is slow on purpose (~0.5 s per hash), and a busy machine can make a
+// test with a few hashes pass the default 5 s limit, so allow more time
+describe('password hashing', { timeout: 20_000 }, () => {
   it('accepts the right password and rejects a wrong one', async () => {
     const hash = await hashPassword('correct horse battery');
 
