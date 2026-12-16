@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ProductRow } from '@/modules/products/ProductRow'
 import { useProducts } from '@/modules/products/products'
 import styles from './Table.module.css'
@@ -14,6 +14,9 @@ export function ProductsPage() {
       <title>Products – Shop Admin</title>
       <header className={styles.header}>
         <h1 className={styles.title}>Products</h1>
+        <Link to="/products/new" className="button button-primary">
+          Add product
+        </Link>
         <label className={styles.filter}>
           Search
           <input
