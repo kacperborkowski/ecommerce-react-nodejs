@@ -1,22 +1,43 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  Get,
   Param,
   ParseIntPipe,
   Patch,
+  Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AdminGuard } from '../auth/auth.guard.js';
 import type { Product } from '../products/product.interface.js';
 import { AdminProductsService } from './admin-products.service.js';
+import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
+
 // The admin panel lists products with the shop's GET /api/products (with
-// search and pages), so only changing them needs an admin endpoint
+// search and pages); creating and changing them needs these admin endpoints
 @Controller('admin/products')
 @UseGuards(AdminGuard)
 export class AdminProductsController {
   constructor(private readonly adminProducts: AdminProductsService) {}
+
+  // POST /api/admin/products  { name, brand, category, description, price, stock }
+  @Post()
+  create(@Body() body: CreateProductDto): Promise<Product> {
+    return this.adminProducts.create(body);
+  }
+
+  // GET /api/admin/products/3: one product, for the edit form
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
+    return this.adminProducts.findOne(id);
+  }
 
   // PATCH /api/admin/products/3  { "price": 179900, "stock": 10 }
   @Patch(':id')
@@ -25,5 +46,25 @@ export class AdminProductsController {
     @Body() body: UpdateProductDto,
   ): Promise<Product> {
     return this.adminProducts.update(id, body);
+  }
+
+  // POST /api/admin/products/3/image, a form with one file in the "image" field
+  // (multipart/form-data, like an <input type="file"> in a <form>).
+  // FileInterceptor reads it into memory, up to 2 MB: anything bigger is
+  // refused with 413 before it's fully received.
+  @Post(':id/image')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
+    }),
+  )
+  uploadImage(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+  ): Promise<Product> {
+    if (!file) {
+      throw new BadRequestException('Send the image in the "image" field');
+    }
+    return this.adminProducts.setImage(id, file.buffer);
   }
 }

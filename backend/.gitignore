@@ -17,3 +17,6 @@ coverage
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# images uploaded in the admin panel (data, like the database)
+public/images/uploads/

@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { setupApp } from './../src/app.setup.js';
+import { UPLOADS_DIR } from './../src/app.paths.js';
 import { DatabaseService } from './../src/database/database.service.js';
 
 // Product ids from the seed (db/seeds/products.sql)
@@ -15,6 +19,17 @@ const VOLTIX_BEAT_GO = 13;
 const TEST_ACCOUNT_DOMAIN = '@admin-test.example';
 const ORDER_EMAIL = 'e2e-admin@example.com';
 const PASSWORD = 'correct horse battery';
+// Products created here have names starting with this, so their addresses
+// (slugs) start with "e2e-admin-" and afterAll can find them
+const TEST_PRODUCT_PREFIX = 'E2E Admin';
+
+// The smallest valid PNG (1×1 pixel), and the same picture as JPEG and WebP
+// starts: enough for the server to recognise the format
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+const JPEG_START = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]);
 
 type Agent = ReturnType<typeof request.agent>;
 
@@ -59,6 +74,15 @@ describe('Admin API (e2e)', () => {
       );
     }
     await db.query('DELETE FROM orders WHERE email = $1', [ORDER_EMAIL]);
+    await db.query("DELETE FROM products WHERE slug LIKE 'e2e-admin-%'");
+    // Images uploaded for those products
+    if (existsSync(UPLOADS_DIR)) {
+      for (const file of await readdir(UPLOADS_DIR)) {
+        if (file.startsWith('e2e-admin-')) {
+          await rm(path.join(UPLOADS_DIR, file));
+        }
+      }
+    }
     await db.query('DELETE FROM users WHERE email LIKE $1', [
       `%${TEST_ACCOUNT_DOMAIN}`,
     ]);
@@ -307,6 +331,140 @@ describe('Admin API (e2e)', () => {
         .patch('/api/admin/products/99999')
         .send({ stock: 1 })
         .expect(404);
+    });
+  });
+  describe('creating products and images', () => {
+    const newProduct = (overrides: Record<string, unknown> = {}) => ({
+      name: `${TEST_PRODUCT_PREFIX} ${randomUUID().slice(0, 8)} Żółty`,
+      brand: 'Voltix',
+      category: 'headphones',
+      description: 'Made in a test.',
+      price: 19900,
+      stock: 5,
+      ...overrides,
+    });
+
+    it('creates a product with an address made from its name', async () => {
+      const body = newProduct();
+      const response = await admin
+        .post('/api/admin/products')
+        .send(body)
+        .expect(201);
+
+      expect(response.body).toMatchObject({
+        id: expect.any(Number),
+        name: body.name,
+        slug: expect.stringMatching(/^e2e-admin-[0-9a-f]{8}-zolty$/),
+        price: 19900,
+        stock: 5,
+        imageUrl: null,
+      });
+
+      // The shop sells it right away
+      await request(app.getHttpServer())
+        .get(`/api/products/${response.body.slug}`)
+        .expect(200);
+    });
+
+    it('refuses a second product with the same address', async () => {
+      const body = newProduct();
+      await admin.post('/api/admin/products').send(body).expect(201);
+
+      const response = await admin
+        .post('/api/admin/products')
+        .send({ ...body, name: body.name.toUpperCase() })
+        .expect(409);
+      expect(response.body.message).toContain('already exists');
+    });
+
+    it('validates the new product', async () => {
+      for (const body of [
+        newProduct({ category: 'fridges' }),
+        newProduct({ price: -1 }),
+        newProduct({ name: '   ' }),
+        newProduct({ name: '!!!' }),
+        newProduct({ slug: 'my-own-slug' }),
+        { name: 'Only a name' },
+      ]) {
+        await admin.post('/api/admin/products').send(body).expect(400);
+      }
+    });
+
+    it('returns one product for editing', async () => {
+      const response = await admin
+        .get(`/api/admin/products/${NORDIA_X5}`)
+        .expect(200);
+      expect(response.body).toMatchObject({ id: NORDIA_X5, slug: 'nordia-x5' });
+
+      await admin.get('/api/admin/products/99999').expect(404);
+      await customer.get(`/api/admin/products/${NORDIA_X5}`).expect(403);
+    });
+
+    it('uploads an image, serves it, and replaces it with the next one', async () => {
+      const created = await admin
+        .post('/api/admin/products')
+        .send(newProduct())
+        .expect(201);
+      const id = created.body.id as number;
+
+      const first = await admin
+        .post(`/api/admin/products/${id}/image`)
+        // The file name says .gif: the server goes by the content, a PNG
+        .attach('image', PNG_1X1, 'photo.gif')
+        .expect(201);
+      expect(first.body.imageUrl).toMatch(
+        new RegExp(`^/images/uploads/${created.body.slug}-[0-9a-f]{12}\\.png$`),
+      );
+
+      const served = await request(app.getHttpServer())
+        .get(first.body.imageUrl)
+        .expect(200);
+      expect(served.headers['content-type']).toBe('image/png');
+      expect(served.headers['x-content-type-options']).toBe('nosniff');
+
+      // A new image takes its place, and the old file is deleted
+      const second = await admin
+        .post(`/api/admin/products/${id}/image`)
+        .attach('image', JPEG_START, 'photo.jpg')
+        .expect(201);
+      expect(second.body.imageUrl).toMatch(/\.jpg$/);
+      expect(
+        existsSync(path.join(UPLOADS_DIR, path.basename(first.body.imageUrl))),
+      ).toBe(false);
+      await request(app.getHttpServer()).get(first.body.imageUrl).expect(404);
+    });
+
+    it('refuses files that are not PNG, JPEG or WebP, including SVG', async () => {
+      const svg = Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      );
+      const response = await admin
+        .post(`/api/admin/products/${NORDIA_X5}/image`)
+        .attach('image', svg, {
+          filename: 'image.png',
+          contentType: 'image/png',
+        })
+        .expect(400);
+      expect(response.body.message).toBe('Upload a PNG, JPEG or WebP image');
+
+      // Nothing changed for the product
+      const product = await admin.get(`/api/admin/products/${NORDIA_X5}`);
+      expect(product.body.imageUrl).toBe('/images/products/nordia-x5.svg');
+    });
+
+    it('refuses images over 2 MB, a missing file, and customers', async () => {
+      const big = Buffer.concat([PNG_1X1, Buffer.alloc(2 * 1024 * 1024)]);
+      await admin
+        .post(`/api/admin/products/${NORDIA_X5}/image`)
+        .attach('image', big, 'big.png')
+        .expect(413);
+
+      await admin.post(`/api/admin/products/${NORDIA_X5}/image`).expect(400);
+
+      await customer
+        .post(`/api/admin/products/${NORDIA_X5}/image`)
+        .attach('image', PNG_1X1, 'photo.png')
+        .expect(403);
     });
   });
 });
