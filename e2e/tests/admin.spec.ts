@@ -2,10 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import pg from 'pg'
-import { TEST_ACCOUNT_DOMAIN, TEST_EMAIL } from './test-data'
+import { TEST_ACCOUNT_DOMAIN, TEST_EMAIL, TEST_PRODUCT_PREFIX } from './test-data'
+import { deleteTestProducts } from './test-products'
 
 const ADMIN_URL = 'http://localhost:5180'
 const PASSWORD = 'correct horse battery'
+
+// Products added here are deleted before the next test file starts, so the
+// shop tests see the usual catalog (e.g. "20 products")
+test.afterAll(deleteTestProducts)
 
 // Only the database can make an admin (like `npm run admin:grant`)
 async function grantAdmin(email: string) {
@@ -112,4 +117,59 @@ test('an admin changes stock, and a customer is not let in', async ({ page, brow
   await customerPage.goto(`${ADMIN_URL}/orders`)
   await expect(customerPage.getByRole('heading', { name: 'Admins only' })).toBeVisible()
   await customer.close()
+})
+
+// The smallest valid PNG: a 1×1 pixel
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test('an admin adds a product with an image, and the shop sells it', async ({ page }) => {
+  const email = `admin-${randomUUID()}${TEST_ACCOUNT_DOMAIN}`
+  await register(page.request, email)
+  await grantAdmin(email)
+
+  await page.goto(`${ADMIN_URL}/products`)
+  await page.getByRole('link', { name: 'Add product' }).click()
+
+  // Mistakes show next to the fields before anything is sent
+  await page.getByRole('button', { name: 'Add product' }).click()
+  await expect(page.getByText('Enter a name')).toBeVisible()
+
+  const name = `${TEST_PRODUCT_PREFIX} ${randomUUID().slice(0, 8)} Słuchawki`
+  await page.getByLabel('Name').fill(name)
+  await page.getByLabel('Brand').fill('Pixon')
+  await page.getByLabel('Category').selectOption('headphones')
+  // A comma works too, as Polish keyboards write it
+  await page.getByLabel('Price (PLN)').fill('249,9')
+  await page.getByLabel('Stock').fill('7')
+  await page.getByLabel('Description').fill('Added by a Playwright test.')
+  await page.getByRole('button', { name: 'Add product' }).click()
+
+  // The product's own page, where the image is added
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await expect(page.getByLabel('Price (PLN)')).toHaveValue('249.90')
+
+  await page.getByLabel('Choose an image').setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: PNG_1X1,
+  })
+  await expect(page.getByRole('img', { name: /Preview of the new image/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Upload image' }).click()
+  await expect(page.getByText('Image uploaded')).toBeVisible()
+
+  // The shop sells it, with the image, at an address made from the name
+  const shopLink = page.getByRole('link', { name: /View in the shop/ })
+  const productUrl = await shopLink.getAttribute('href')
+  expect(productUrl).toMatch(/\/product\/playwright-[0-9a-f]{8}-sluchawki$/)
+
+  await page.goto(productUrl!)
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await expect(page.getByText('PLN 249.90')).toBeVisible()
+  await expect(page.getByRole('img', { name })).toHaveAttribute(
+    'src',
+    /^\/images\/uploads\/playwright-.+\.png$/,
+  )
 })

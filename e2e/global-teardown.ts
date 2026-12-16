@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import { TEST_ACCOUNT_DOMAIN, TEST_EMAIL } from './tests/test-data'
+import { deleteTestProducts } from './tests/test-products'
 
 // Runs once after all tests, also when some of them failed.
 // Placing an order takes products out of stock, so here we put the ordered
@@ -42,4 +43,7 @@ export default async function globalTeardown() {
   } finally {
     await client.end()
   }
+
+  // Products added in the admin panel, if a test stopped before cleaning up
+  await deleteTestProducts()
 }
