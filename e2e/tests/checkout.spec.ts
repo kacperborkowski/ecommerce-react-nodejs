@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { TEST_ACCOUNT_DOMAIN, TEST_EMAIL } from './test-data'
+import { field, visibleText } from './helpers'
 
 // Every test starts in a fresh browser context: new cookies, so a new empty cart
 
@@ -15,14 +16,14 @@ test('guest finds a product, adds it to the cart and places an order', async ({ 
 
   // Add to cart: the header badge follows
   await page.getByRole('button', { name: 'Add to cart' }).click()
-  await expect(page.getByText('1 in your cart')).toBeVisible()
+  await expect(visibleText(page, '1 in your cart')).toBeVisible()
   await page.getByRole('link', { name: 'Cart, 1 item' }).click()
 
   // Change the quantity in the cart
   await expect(page).toHaveURL('/cart')
-  await page.getByLabel('Quantity of Voltix Beat Go').selectOption('2')
+  await field(page, 'Quantity of Voltix Beat Go').selectOption('2')
   await expect(page.getByRole('link', { name: 'Cart, 2 items' })).toBeVisible()
-  await expect(page.getByLabel('Order summary')).toContainText('PLN 598.00')
+  await expect(page.getByRole('region', { name: 'Order summary' })).toContainText('PLN 598.00')
 
   // Checkout
   await page.getByRole('link', { name: 'Proceed to checkout' }).click()
@@ -31,15 +32,15 @@ test('guest finds a product, adds it to the cart and places an order', async ({ 
   await page.getByRole('radio', { name: 'BLIK' }).check()
 
   // 2 × 299.00 + 9.99 delivery
-  await expect(page.getByLabel('Your order')).toContainText('PLN 607.99')
+  await expect(page.getByRole('region', { name: 'Your order' })).toContainText('PLN 607.99')
 
   await page.getByRole('button', { name: 'Place order' }).click()
 
-  // Confirmation
-  await expect(page).toHaveURL(/\/order\/[0-9a-f-]{36}$/)
+  // Confirmation. ?placed=1 marks a fresh purchase, so the page says "Thank you"
+  await expect(page).toHaveURL(/\/order\/[0-9a-f-]{36}\?placed=1$/)
   await expect(page.getByRole('heading', { name: 'Thank you, Jan!' })).toBeVisible()
-  await expect(page.getByLabel('Order summary')).toContainText('PLN 607.99')
-  await expect(page.getByText('Parcel locker')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Order summary' })).toContainText('PLN 607.99')
+  await expect(visibleText(page, 'Parcel locker')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Cart, 0 items' })).toBeVisible()
 
   // The confirmation survives a page reload, because it comes from the API
@@ -59,14 +60,14 @@ test('checkout shows validation errors and sends nothing', async ({ page }) => {
   await page.goto('/checkout')
   await page.getByRole('button', { name: 'Place order' }).click()
 
-  await expect(page.getByText('Enter a valid email address')).toBeVisible()
-  await expect(page.getByText('Enter your first name')).toBeVisible()
-  await expect(page.getByText('Use the format 00-000')).toBeVisible()
+  await expect(visibleText(page, 'Enter a valid email address')).toBeVisible()
+  await expect(visibleText(page, 'Enter your first name')).toBeVisible()
+  await expect(visibleText(page, 'Use the format 00-000')).toBeVisible()
   // The first invalid field gets focus, so keyboard users land on it
-  await expect(page.getByLabel('Email')).toBeFocused()
+  await expect(field(page, 'Email')).toBeFocused()
 
   // Fixing a field removes its message right away
-  await page.getByLabel('Email').fill(TEST_EMAIL)
+  await field(page, 'Email').fill(TEST_EMAIL)
   await expect(page.getByText('Enter a valid email address')).toBeHidden()
 
   expect(orderRequests).toBe(0)
@@ -89,13 +90,13 @@ test('signed-in user finds the order in their order history', async ({ page }) =
   await page.goto('/')
   await page.getByRole('link', { name: 'Jan, your orders' }).click()
   await expect(page).toHaveURL('/account/orders')
-  await expect(page.getByText('You haven’t placed any orders yet.')).toBeVisible()
+  await expect(visibleText(page, 'You haven’t placed any orders yet.')).toBeVisible()
 
   // The form starts with the account's name and email
   await page.goto('/checkout')
-  await expect(page.getByLabel('Email')).toHaveValue(/^buyer-.+@/)
-  await expect(page.getByLabel('First name')).toHaveValue('Jan')
-  await expect(page.getByLabel('Last name')).toHaveValue('Kowalski')
+  await expect(field(page, 'Email')).toHaveValue(/^buyer-.+@/)
+  await expect(field(page, 'First name')).toHaveValue('Jan')
+  await expect(field(page, 'Last name')).toHaveValue('Kowalski')
 
   // fillCheckoutForm also sets the test email, so the teardown finds the order
   await fillCheckoutForm(page)
@@ -117,11 +118,11 @@ test('signed-in user finds the order in their order history', async ({ page }) =
 })
 
 async function fillCheckoutForm(page: Page) {
-  await page.getByLabel('Email').fill(TEST_EMAIL)
-  await page.getByLabel('First name').fill('Jan')
-  await page.getByLabel('Last name').fill('Kowalski')
-  await page.getByLabel('Phone').fill('+48 600 100 200')
-  await page.getByLabel('Street and number').fill('Prosta 1')
-  await page.getByLabel('Postal code').fill('00-950')
-  await page.getByLabel('City').fill('Warszawa')
+  await field(page, 'Email').fill(TEST_EMAIL)
+  await field(page, 'First name').fill('Jan')
+  await field(page, 'Last name').fill('Kowalski')
+  await field(page, 'Phone').fill('+48 600 100 200')
+  await field(page, 'Street and number').fill('Prosta 1')
+  await field(page, 'Postal code').fill('00-950')
+  await field(page, 'City').fill('Warszawa')
 }

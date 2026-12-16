@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // End-to-end tests of the whole shop in a real browser:
-// frontend and admin app (Vite) → backend (NestJS) → database (PostgreSQL in Docker).
+// shop (Next.js) and admin app (Vite) → backend (NestJS) → database (PostgreSQL in Docker).
 // The database must be running (docker compose up -d) with migrations and seed applied.
 export default defineConfig({
   testDir: './tests',
@@ -35,10 +35,12 @@ export default defineConfig({
     },
     {
       command: 'npm run dev',
-      cwd: '../frontend',
+      cwd: '../shop',
       url: 'http://localhost:5173',
       reuseExistingServer: true,
-      timeout: 120_000,
+      // Next.js compiles each page the first time it's opened, which takes
+      // longer than Vite, especially on CI machines
+      timeout: 180_000,
     },
     {
       command: 'npm run dev',

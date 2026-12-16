@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 5190",
+    "dev": "next dev --port 5173",
     "build": "next build",
-    "start": "next start --port 5190",
+    "start": "next start --port 5173",
     "lint": "oxlint",
     "typecheck": "next typegen && tsc --noEmit"
   },

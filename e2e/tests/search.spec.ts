@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { field, visibleText } from './helpers'
 
 // Elements are found by role and accessible name (like a screen reader does),
 // so the test also checks that buttons, links and fields are labelled
@@ -10,7 +11,7 @@ test('search, filter by brand and sort the results', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/search\?q=watch/)
   await expect(page.getByRole('heading', { name: 'Search results for “watch”' })).toBeVisible()
-  await expect(page.getByText('3 products')).toBeVisible()
+  await expect(visibleText(page, '3 products')).toBeVisible()
 
   // Facet counts: Voltix has 2 watches
   const voltix = page.getByRole('checkbox', { name: /Voltix/ })
@@ -22,12 +23,12 @@ test('search, filter by brand and sort the results', async ({ page }) => {
   await expect(voltix).toBeChecked()
 
   await expect(page).toHaveURL(/brand=Voltix/)
-  await expect(page.getByText('2 products')).toBeVisible()
+  await expect(visibleText(page, '2 products')).toBeVisible()
 
   const productNames = page.getByRole('heading', { level: 3 })
   await expect(productNames).toHaveText(['Voltix Watch 5', 'Voltix Watch 5 Classic'])
 
-  await page.getByLabel('Sort by').selectOption({ label: 'Price: high to low' })
+  await field(page, 'Sort by').selectOption({ label: 'Price: high to low' })
   await expect(productNames).toHaveText(['Voltix Watch 5 Classic', 'Voltix Watch 5'])
 
   // The back button undoes the last change, because filters live in the URL
@@ -37,7 +38,7 @@ test('search, filter by brand and sort the results', async ({ page }) => {
 
 test('browse all products page by page', async ({ page }) => {
   await page.goto('/search')
-  await expect(page.getByText('20 products')).toBeVisible()
+  await expect(visibleText(page, '20 products')).toBeVisible()
 
   const productNames = page.getByRole('heading', { level: 3 })
   const pages = page.getByRole('navigation', { name: 'Pages' })
@@ -49,7 +50,7 @@ test('browse all products page by page', async ({ page }) => {
   await expect(page).toHaveURL('/search?page=2')
   await expect(productNames).toHaveCount(8)
   await expect(pages.getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByText('20 products')).toBeVisible()
+  await expect(visibleText(page, '20 products')).toBeVisible()
 
   // A new filter gives a new list, so it starts again from page 1
   await page.getByRole('radio', { name: /laptops/i }).click()
