@@ -300,7 +300,7 @@ Each frontend module exposes its public API through `index.ts`. Pages import fro
 
 ## Next.js version (in progress)
 
-The shop is being rewritten in Next.js in `shop/`, page by page, next to the current `frontend/`, which keeps working until the new one does everything. Product pages are rendered on the server, so their content is in the HTML for search engines. Ready so far: the layout, header and home page. To try it (with the backend running), in the `shop` folder:
+The shop is being rewritten in Next.js in `shop/`, page by page, next to the current `frontend/`, which keeps working until the new one does everything. Product pages are rendered on the server, so their content is in the HTML for search engines. Ready so far: the layout, header, home page, search with filters and pages, and the product page (with structured data for search engines). To try it (with the backend running), in the `shop` folder:
 
 ```bash
 npm install
