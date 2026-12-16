@@ -1,4 +1,4 @@
-# E-commerce shop (React + NestJS + PostgreSQL)
+# E-commerce shop (Next.js + NestJS + PostgreSQL)
 
 [![CI](https://github.com/kacperborkowski/ecommerce-react-nodejs/actions/workflows/ci.yml/badge.svg)](https://github.com/kacperborkowski/ecommerce-react-nodejs/actions/workflows/ci.yml)
 
@@ -12,13 +12,13 @@ A simple online shop built as a portfolio project. It covers the whole shopping 
 - checkout with delivery and payment methods, and an order confirmation page,
 - admin panel (a separate React app): all orders with status changes, product prices and stock.
 
-The project runs locally only. Clone it, start the database in Docker and run the frontend and backend with a few commands.
+The project runs locally only. Clone it, start the database in Docker and run the shop and the backend with a few commands.
 
 ## Tech stack
 
 | Part | Technologies |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, CSS Modules |
+| Shop | Next.js 16 (App Router, Server Components), React 19, TypeScript, TanStack Query, React Hook Form, Zod, CSS Modules |
 | Admin panel | React 19, TypeScript, Vite, React Router, TanStack Query, CSS Modules |
 | Backend | Node.js 22, NestJS, class-validator |
 | Database | PostgreSQL 18 in Docker, plain SQL with [`pg`](https://node-postgres.com), migrations with [dbmate](https://github.com/amacneil/dbmate) |
@@ -72,17 +72,17 @@ Start the API on http://localhost:3000:
 npm run start:dev
 ```
 
-### 3. Run the frontend
+### 3. Run the shop
 
-In a second terminal, in the `frontend` folder:
+In a second terminal, in the `shop` folder:
 
 ```bash
-cd frontend
+cd shop
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. During development Vite forwards `/api` requests to the backend.
+Open http://localhost:5173. Next.js forwards `/api` and `/images` requests to the backend (`rewrites` in `next.config.ts`). The backend must be running: pages with products are rendered on the server, which asks it for the data.
 
 ### 4. Run the admin panel (optional)
 
@@ -106,7 +106,7 @@ Open http://localhost:5180 and sign in with that account. The session cookie bel
 
 The tests in `e2e/` click through the shop in a real browser: search with filters and sorting, the whole purchase from the search bar to the order confirmation, registration with signing in and out, and the order history of a signed-in user.
 
-The database must be running with migrations and seed applied. Playwright starts the backend and the frontend by itself, or uses them if they're already running. Orders and accounts created by the tests are removed at the end (stock is given back).
+The database must be running with migrations and seed applied. Playwright starts the backend, the shop and the admin panel by itself, or uses them if they're already running. Orders and accounts created by the tests are removed at the end (stock is given back).
 
 First time only, in the `e2e` folder:
 
@@ -152,13 +152,14 @@ Backend (`backend` folder):
 | `npm run db:seed` | loads the demo products (safe to run again) |
 | `npm run admin:grant -- email` | gives an existing account the admin role (`--revoke` takes it away) |
 
-Frontend (`frontend` folder) and admin panel (`admin` folder) have the same commands:
+Shop (`shop` folder) and admin panel (`admin` folder):
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | starts the dev server (shop on port 5173, admin panel on 5180) |
 | `npm run build` | type-checks and builds the production bundle |
 | `npm run lint` | linter |
+| `npm run typecheck` | type check without a build (shop only; `npm run build` does it in the admin panel) |
 
 Database console (project root):
 
@@ -287,35 +288,23 @@ An order goes `placed` → `paid` → `shipped`, and can be `cancelled` until it
 │       ├── pages/            # sign in, orders, order, products
 │       ├── modules/          # auth, orders, products (API calls and hooks)
 │       └── shared/           # API client, price formatting (copied from the shop)
-├── shop/                     # the shop rewritten in Next.js (in progress, port 5190)
-└── frontend/                 # React app (the shop)
+└── shop/                     # the shop (Next.js, port 5173)
     └── src/
-        ├── app/              # router, providers, root layout
-        ├── pages/            # one folder per route, built from modules
-        ├── modules/          # business areas: catalog, search, layout...
-        └── shared/           # API client and helpers used everywhere
+        ├── app/              # routes: one folder per address, page.tsx in each
+        ├── modules/          # business areas: catalog, cart, checkout, auth...
+        └── shared/           # API clients (browser and server) and UI helpers
 ```
 
-Each frontend module exposes its public API through `index.ts`. Pages import from modules, never the other way round.
-
-## Next.js version (in progress)
-
-The shop is being rewritten in Next.js in `shop/`, page by page, next to the current `frontend/`, which keeps working until the new one does everything. Product pages are rendered on the server, so their content is in the HTML for search engines. Everything works there now: home page, search with filters and pages, product page (with structured data for search engines), cart, checkout, order confirmation, sign-in, registration and order history. The last step is switching the tests and CI over to it and removing `frontend/`. To try it (with the backend running), in the `shop` folder:
-
-```bash
-npm install
-npm run dev
-```
-
-and open http://localhost:5190.
+Route files in `shop/src/app` stay thin: they set the page title, load public data on the server and render components from `modules`. Modules never import from `app`.
 
 ## Design decisions
 
+- **Next.js with server rendering for the shop.** Pages with products (home, search, product) are rendered on the server, so their content, titles and descriptions are in the HTML for search engines; product pages also include structured data (JSON-LD) with price and availability. What depends on the visitor (cart, checkout, account) is loaded in the browser. The shop started as a Vite app and was rewritten page by page; the old version is in the git history.
 - **The admin panel is a separate app.** Customers never download its code, it can have its own look and release cycle, and its access is checked on the server (`AdminGuard`), not only in the browser.
 - **Plain SQL instead of an ORM.** Queries are written by hand with parameters (`$1`), which protects against SQL injection. Migrations are plain SQL files.
 - **Images stored as files, the database keeps only their address** (`image_url`). The backend serves them from `backend/public/images`; in a bigger shop the same column would point to a CDN or object storage. The product illustrations are simple SVGs made for this project (the brands are fictional).
 - **Sessions in the database instead of JWT.** The cookie holds a random token and the database keeps its SHA-256 hash, so logging out really ends the session on the server. Passwords are hashed with scrypt (built into Node.js) with a random salt per password.
 - **Prices in the smallest currency unit** (grosze, integers), so there are no floating-point rounding errors.
 - **Search state lives in the URL** (`/search?q=...&page=2`). Links can be shared, and the back button and page refresh work.
-- **Built-in `fetch` instead of axios**, wrapped in a small typed `apiGet` client. TanStack Query takes care of caching, loading and error states.
+- **Built-in `fetch` instead of axios**, wrapped in small typed clients: one for the browser and one for Server Components, which call the backend directly. In the browser, TanStack Query takes care of caching, loading and error states.
 - **No passwords in the repository.** Credentials live in `.env` files ignored by git; `.env.example` files show the format.
