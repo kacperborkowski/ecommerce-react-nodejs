@@ -1,21 +1,8 @@
+import { Link } from 'react-router'
 import { useState, type SubmitEvent } from 'react'
+import { parsePln, parseStock, toPlnText } from '@/shared/lib/numbers'
 import { useUpdateProduct, type Product, type ProductChanges } from './products'
 import styles from './ProductRow.module.css'
-
-// Grosze ↔ the "1499.00" an admin types. Prices are entered in PLN, because
-// nobody thinks in grosze, but the API takes grosze.
-const toPlnText = (grosze: number) => (grosze / 100).toFixed(2)
-
-function parsePln(text: string): number | undefined {
-  // Accept a comma too: Polish keyboards and habits write 1499,99
-  const normalized = text.trim().replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined
-  return Math.round(Number(normalized) * 100)
-}
-
-function parseStock(text: string): number | undefined {
-  return /^\d+$/.test(text.trim()) ? Number(text) : undefined
-}
 
 // One product with its price and stock as editable fields. Each row is its
 // own small form, with its own Save button and messages.
@@ -72,7 +59,10 @@ export function ProductRow({ product }: { product: Product }) {
             <span className={styles.image} />
           )}
           <span>
-            {product.name}
+            {/* The name opens the full edit page (texts and image) */}
+            <Link to={`/products/${product.id}`} className={styles.name}>
+              {product.name}
+            </Link>
             <span className={styles.secondary}>
               {product.brand} · {product.category}
             </span>

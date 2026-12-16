@@ -51,13 +51,16 @@ type RequestOptions = {
 
 async function request<T>(path: string, { method = 'GET', params, body }: RequestOptions = {}) {
   const url = buildUrl(path, params)
+  // FormData (files) is sent as it is: the browser sets the multipart
+  // Content-Type itself, with the boundary that separates the parts
+  const isForm = body instanceof FormData
   const response = await fetch(url, {
     method,
     headers: {
       Accept: 'application/json',
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
 
   // fetch doesn't reject on HTTP errors (404, 500), so we have to check the status ourselves

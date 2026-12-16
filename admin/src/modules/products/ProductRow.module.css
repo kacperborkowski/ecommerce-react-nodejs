@@ -14,6 +14,11 @@
   object-fit: cover;
 }
 
+.name {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
 .secondary {
   display: block;
   color: var(--color-text-muted);
