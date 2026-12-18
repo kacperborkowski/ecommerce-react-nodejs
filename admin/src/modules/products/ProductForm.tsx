@@ -28,8 +28,10 @@ function validate(form: FormData): { values?: NewProduct; errors: Errors } {
   if (!brand) errors.brand = 'Enter a brand'
   else if (brand.length > 50) errors.brand = 'Use at most 50 characters'
 
-  const category = text('category')
-  if (!PRODUCT_CATEGORIES.some((item) => item === category)) errors.category = 'Choose a category'
+  // find() gives back one of the allowed categories (or undefined), so
+  // TypeScript knows the value is a valid category, not just any text
+  const category = PRODUCT_CATEGORIES.find((item) => item === text('category'))
+  if (!category) errors.category = 'Choose a category'
 
   const description = text('description')
   if (description.length > 2000) errors.description = 'Use at most 2000 characters'
@@ -44,7 +46,7 @@ function validate(form: FormData): { values?: NewProduct; errors: Errors } {
 
   if (Object.keys(errors).length > 0) return { errors }
   return {
-    values: { name, brand, category, description, price: price!, stock: stock! },
+    values: { name, brand, category: category!, description, price: price!, stock: stock! },
     errors,
   }
 }

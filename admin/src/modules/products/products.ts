@@ -1,36 +1,24 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPatch, apiPost } from '@/shared/api/client'
+import { allValues, type Schemas } from '@/shared/api/types'
 
-export type Product = {
-  id: number
-  slug: string
-  name: string
-  brand: string
-  category: string
-  description: string
-  // In grosze
-  price: number
-  stock: number
-  imageUrl: string | null
-}
+export type Product = Schemas['Product']
 
-type ProductPage = {
-  items: Product[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
+type ProductPage = Schemas['ProductPage']
 
-export type ProductChanges = Partial<Pick<Product, 'name' | 'description' | 'price' | 'stock'>>
+// Body of PATCH /api/admin/products/:id (only the fields that changed)
+export type ProductChanges = Schemas['UpdateProductDto']
 
-export type NewProduct = Pick<
-  Product,
-  'name' | 'brand' | 'category' | 'description' | 'price' | 'stock'
->
+// Body of POST /api/admin/products
+export type NewProduct = Schemas['CreateProductDto']
 
 // The same list as in the shop and the backend
-export const PRODUCT_CATEGORIES = ['smartphones', 'laptops', 'headphones', 'smartwatches'] as const
+export const PRODUCT_CATEGORIES = allValues<Product['category']>()([
+  'smartphones',
+  'laptops',
+  'headphones',
+  'smartwatches',
+])
 
 // Checked again by the server, which also looks at the file's content
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']

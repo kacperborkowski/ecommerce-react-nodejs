@@ -1,17 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPost } from '@/shared/api/client'
+import type { Schemas } from '@/shared/api/types'
 
 // The same accounts and sessions as the shop (/api/auth). The session cookie
 // belongs to localhost, not to a port, so signing in to the shop also signs
 // you in here, and the other way round.
 
-export type User = {
-  id: number
-  email: string
-  firstName: string
-  lastName: string
-  role: 'customer' | 'admin'
-}
+export type User = Schemas['User']
 
 const CURRENT_USER_KEY = ['currentUser']
 

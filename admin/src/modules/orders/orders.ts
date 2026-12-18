@@ -1,11 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPatch } from '@/shared/api/client'
+import { allValues, type QueryOf, type Schemas } from '@/shared/api/types'
 
-// Mirrors the backend (backend/src/admin/admin.interface.ts)
+// Types from the API (backend/openapi.json). Amounts are in grosze.
 
-export const ORDER_STATUSES = ['placed', 'paid', 'shipped', 'cancelled'] as const
+export type Order = Schemas['Order']
+export type OrderStatus = Order['status']
+export type AdminOrderSummary = Schemas['AdminOrderSummary']
+export type AdminOrderPage = Schemas['AdminOrderPage']
+// Query string of GET /api/admin/orders
+export type OrdersQuery = QueryOf<'AdminOrders_list'>
 
-export type OrderStatus = (typeof ORDER_STATUSES)[number]
+// The statuses as a list, for the filter menu
+export const ORDER_STATUSES = allValues<OrderStatus>()(['placed', 'paid', 'shipped', 'cancelled'])
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   placed: 'Placed',
@@ -23,41 +30,6 @@ export const NEXT_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
   shipped: [],
   cancelled: [],
 }
-
-export type AdminOrderSummary = {
-  id: string
-  status: OrderStatus
-  createdAt: string
-  email: string
-  customerName: string
-  userId: number | null
-  total: number
-  totalQuantity: number
-}
-
-export type AdminOrderPage = {
-  items: AdminOrderSummary[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
-export type Order = {
-  id: string
-  status: OrderStatus
-  createdAt: string
-  customer: { email: string; firstName: string; lastName: string; phone: string }
-  address: { street: string; postalCode: string; city: string }
-  deliveryMethod: string
-  paymentMethod: string
-  items: { productId: number; name: string; unitPrice: number; quantity: number; lineTotal: number }[]
-  itemsTotal: number
-  deliveryPrice: number
-  total: number
-}
-
-export type OrdersQuery = { status?: OrderStatus; page?: number }
 
 // A short, readable order number from the UUID, the same as in the shop
 export function formatOrderNumber(id: string): string {
@@ -82,10 +54,7 @@ export function useOrder(id: string) {
   })
 }
 
-type CheckoutOptions = {
-  deliveryMethods: { id: string; label: string }[]
-  paymentMethods: { id: string; label: string }[]
-}
+type CheckoutOptions = Schemas['CheckoutOptions']
 
 // Readable names like "Parcel locker", from the same list the shop's checkout
 // uses. Falls back to the id (e.g. "parcel_locker") if it can't be loaded.
