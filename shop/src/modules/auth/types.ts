@@ -1,18 +1,6 @@
-export type User = {
-  id: number
-  email: string
-  firstName: string
-  lastName: string
-  // admin: may also use the admin panel
-  role: 'customer' | 'admin'
-}
+import type { Schemas } from '@/shared/api/types'
 
-export type LoginRequest = {
-  email: string
-  password: string
-}
-
-export type RegisterRequest = LoginRequest & {
-  firstName: string
-  lastName: string
-}
+// Types from the API (backend/openapi.json)
+export type User = Schemas['User']
+export type LoginRequest = Schemas['LoginDto']
+export type RegisterRequest = Schemas['RegisterDto']

@@ -1,58 +1,22 @@
-// Values accepted by the backend (see backend/src/products/product.interface.ts)
-export const PRODUCT_CATEGORIES = ['smartphones', 'laptops', 'headphones', 'smartwatches'] as const
+import { allValues, type QueryOf, type Schemas } from '@/shared/api/types'
 
-export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]
-
-export const PRODUCT_SORTS = ['price_asc', 'price_desc', 'name_asc'] as const
-
-export type ProductSort = (typeof PRODUCT_SORTS)[number]
-
-// Mirrors the Product returned by the backend (GET /api/products)
-export type Product = {
-  id: number
-  slug: string
-  name: string
-  brand: string
-  category: ProductCategory
-  description: string
-  price: number
-  stock: number
-  // e.g. /images/products/voltix-nova-12.svg, or null when there's no image
-  imageUrl: string | null
-}
-
-// Query string params accepted by GET /api/products. Prices are in grosze.
-export type ProductsQuery = {
-  q?: string
-  category?: ProductCategory
-  brand?: string[]
-  minPrice?: number
-  maxPrice?: number
-  sort?: ProductSort
-  // Counted from 1
-  page?: number
-  pageSize?: number
-}
-
-// Mirrors GET /api/products: one page of products. total counts every
-// product matching the filters, not only the ones on this page.
-export type ProductPage = {
-  items: Product[]
-  total: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-
+// Types from the API (backend/openapi.json). Prices are in grosze.
+export type Product = Schemas['Product']
+export type ProductPage = Schemas['ProductPage']
 // One option in the filters panel, e.g. { value: 'Voltix', count: 6 }
-export type FacetValue = {
-  value: string
-  count: number
-}
+export type FacetValue = Schemas['FacetValue']
+export type ProductFacets = Schemas['ProductFacets']
+// Query string parameters of GET /api/products
+export type ProductsQuery = QueryOf<'Products_findAll'>
 
-// Mirrors GET /api/products/facets. Prices are in grosze.
-export type ProductFacets = {
-  categories: FacetValue[]
-  brands: FacetValue[]
-  price: { min: number | null; max: number | null }
-}
+export type ProductCategory = Product['category']
+export type ProductSort = NonNullable<ProductsQuery['sort']>
+
+// The same values as lists, for the filters and the sort menu
+export const PRODUCT_CATEGORIES = allValues<ProductCategory>()([
+  'smartphones',
+  'laptops',
+  'headphones',
+  'smartwatches',
+])
+export const PRODUCT_SORTS = allValues<ProductSort>()(['price_asc', 'price_desc', 'name_asc'])

@@ -1,18 +1,5 @@
-// Mirrors the cart returned by every /api/cart endpoint. Prices are in grosze.
-export type CartItem = {
-  productId: number
-  slug: string
-  name: string
-  brand: string
-  imageUrl: string | null
-  price: number
-  stock: number
-  quantity: number
-  lineTotal: number
-}
+import type { Schemas } from '@/shared/api/types'
 
-export type Cart = {
-  items: CartItem[]
-  totalQuantity: number
-  subtotal: number
-}
+// Types from the API (backend/openapi.json). Prices are in grosze.
+export type Cart = Schemas['Cart']
+export type CartItem = Schemas['CartItem']

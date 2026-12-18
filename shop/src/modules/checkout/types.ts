@@ -1,58 +1,17 @@
-// Mirrors GET /api/checkout/options. Prices are in grosze.
-export type DeliveryMethod = 'courier' | 'parcel_locker' | 'pickup'
-export type PaymentMethod = 'card' | 'blik' | 'bank_transfer' | 'cash_on_delivery'
+import type { Schemas } from '@/shared/api/types'
 
-export type CheckoutOptions = {
-  deliveryMethods: { id: DeliveryMethod; label: string; price: number }[]
-  paymentMethods: { id: PaymentMethod; label: string }[]
-}
+// Types from the API (backend/openapi.json). Prices are in grosze.
+export type CheckoutOptions = Schemas['CheckoutOptions']
+export type DeliveryMethod = Schemas['DeliveryOption']['id']
+export type PaymentMethod = Schemas['PaymentOption']['id']
 
-export type Customer = {
-  email: string
-  firstName: string
-  lastName: string
-  phone: string
-}
-
-export type Address = {
-  street: string
-  postalCode: string
-  city: string
-}
-
+export type Customer = Schemas['OrderCustomer']
+export type Address = Schemas['OrderAddress']
 // Body of POST /api/orders. No products and no prices: the server takes
 // them from the cart and the database.
-export type PlaceOrderRequest = {
-  idempotencyKey: string
-  customer: Customer
-  address: Address
-  deliveryMethod: DeliveryMethod
-  paymentMethod: PaymentMethod
-}
+export type PlaceOrderRequest = Schemas['PlaceOrderDto']
 
-// Mirrors the order returned by POST /api/orders and GET /api/orders/:id
-export type Order = {
-  id: string
-  status: 'placed' | 'paid' | 'shipped' | 'cancelled'
-  createdAt: string
-  customer: Customer
-  address: Address
-  deliveryMethod: DeliveryMethod
-  paymentMethod: PaymentMethod
-  items: { productId: number; name: string; unitPrice: number; quantity: number; lineTotal: number }[]
-  itemsTotal: number
-  deliveryPrice: number
-  total: number
-}
-
+export type Order = Schemas['Order']
 export type OrderStatus = Order['status']
-
 // One order in GET /api/orders (the user's history)
-export type OrderSummary = {
-  id: string
-  status: OrderStatus
-  createdAt: string
-  total: number
-  totalQuantity: number
-  items: { productId: number; name: string; quantity: number }[]
-}
+export type OrderSummary = Schemas['OrderSummary']

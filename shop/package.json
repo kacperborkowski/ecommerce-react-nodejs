@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start --port 5173",
     "lint": "oxlint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "api:types": "openapi-typescript ../backend/openapi.json -o src/shared/api/schema.d.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.21",
@@ -22,6 +23,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "openapi-typescript": "^7.13.0",
     "oxlint": "^1.98.0",
     "typescript": "^5"
   }
