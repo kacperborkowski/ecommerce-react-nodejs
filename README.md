@@ -161,6 +161,7 @@ Shop (`shop` folder) and admin panel (`admin` folder):
 | `npm run build` | type-checks and builds the production bundle |
 | `npm run lint` | linter |
 | `npm run typecheck` | type check without a build (shop only; `npm run build` does it in the admin panel) |
+| `npm run api:types` | makes `src/shared/api/schema.d.ts`, the API types, from `backend/openapi.json` (run it after `npm run openapi` in the backend) |
 
 Database console (project root):
 
@@ -311,7 +312,9 @@ Route files in `shop/src/app` stay thin: they set the page title, load public da
 
 - **Next.js with server rendering for the shop.** Pages with products (home, search, product) are rendered on the server, so their content, titles and descriptions are in the HTML for search engines; product pages also include structured data (JSON-LD) with price and availability. What depends on the visitor (cart, checkout, account) is loaded in the browser. The shop started as a Vite app and was rewritten page by page; the old version is in the git history.
 - **The admin panel is a separate app.** Customers never download its code, it can have its own look and release cycle, and its access is checked on the server (`AdminGuard`), not only in the browser.
-- **The API describes itself.** The Swagger plugin for NestJS reads the TypeScript types and validation rules of the controllers and writes `openapi.json`, so the description can't drift from the code: CI fails if the file is out of date. Response types are classes, not interfaces, because interfaces disappear when TypeScript is compiled.
+- **The API describes itself, and the frontends' types come from that description.** The Swagger plugin for NestJS reads the TypeScript types and validation rules of the controllers and writes `openapi.json`; `openapi-typescript` turns it into the types the shop and the admin panel use (`schema.d.ts`), so no type is written by hand twice. If an endpoint changes, regenerating makes TypeScript point at every place in the frontends to fix, and CI fails if either file is out of date. Response types are classes, not interfaces, because interfaces disappear when TypeScript is compiled.
+
+  After changing the API: `npm run openapi` in `backend/`, then `npm run api:types` in `shop/` and `admin/`.
 - **Plain SQL instead of an ORM.** Queries are written by hand with parameters (`$1`), which protects against SQL injection. Migrations are plain SQL files.
 - **Images stored as files, the database keeps only their address** (`image_url`). The backend serves them from `backend/public/images`; in a bigger shop the same column would point to a CDN or object storage. The product illustrations are simple SVGs made for this project (the brands are fictional).
 - **Sessions in the database instead of JWT.** The cookie holds a random token and the database keeps its SHA-256 hash, so logging out really ends the session on the server. Passwords are hashed with scrypt (built into Node.js) with a random salt per password.

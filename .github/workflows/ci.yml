@@ -101,6 +101,14 @@ jobs:
 
       - run: npm install -g npm@11
       - run: npm ci
+      # The API types (schema.d.ts) must match backend/openapi.json
+      - name: Check that the API types are up to date
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/shared/api/schema.d.ts || {
+            echo "::error::backend/openapi.json changed. Run 'npm run api:types' in shop/ and commit schema.d.ts."
+            exit 1
+          }
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
@@ -124,6 +132,14 @@ jobs:
 
       - run: npm install -g npm@11
       - run: npm ci
+      # The API types (schema.d.ts) must match backend/openapi.json
+      - name: Check that the API types are up to date
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/shared/api/schema.d.ts || {
+            echo "::error::backend/openapi.json changed. Run 'npm run api:types' in admin/ and commit schema.d.ts."
+            exit 1
+          }
       - run: npm run lint
       - run: npm run build
 
