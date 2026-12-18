@@ -173,3 +173,39 @@ test('an admin adds a product with an image, and the shop sells it', async ({ pa
     /^\/images\/uploads\/playwright-.+\.png$/,
   )
 })
+
+test("a product the admin hides stays in a customer's cart, but can't be ordered", async ({
+  page,
+  browser,
+}) => {
+  // A customer (in a browser of their own) has Nordia X5 in the cart
+  const customer = await browser.newContext({ baseURL: 'http://localhost:5173' })
+  const customerPage = await customer.newPage()
+  await customerPage.request.post('/api/cart/items', { data: { productId: 3 } })
+
+  const email = `admin-${randomUUID()}${TEST_ACCOUNT_DOMAIN}`
+  await register(page.request, email)
+  await grantAdmin(email)
+
+  // The admin hides it
+  await page.goto(`${ADMIN_URL}/products/3`)
+  const visible = page.getByRole('switch', { name: 'Visible in the shop' })
+  await expect(visible).toBeChecked()
+  await visible.click()
+  await expect(visible).not.toBeChecked()
+  await expect(page.getByText('Hidden in the shop')).toBeVisible()
+
+  // The customer sees why it can't be bought, and can't go to checkout
+  await customerPage.goto('/cart')
+  await expect(customerPage.getByText('No longer available. Remove it to continue.')).toBeVisible()
+  await expect(customerPage.getByRole('link', { name: 'Proceed to checkout' })).toBeHidden()
+  await customerPage.goto('/product/nordia-x5')
+  await expect(customerPage.getByRole('heading', { name: 'Product not found' })).toBeVisible()
+
+  // Shown again: the cart works as before
+  await visible.click()
+  await expect(visible).toBeChecked()
+  await customerPage.goto('/cart')
+  await expect(customerPage.getByRole('link', { name: 'Proceed to checkout' })).toBeVisible()
+  await customer.close()
+})
