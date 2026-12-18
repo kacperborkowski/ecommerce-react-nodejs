@@ -242,7 +242,10 @@ describe('Auth API (e2e)', () => {
       .expect(200)
       .expect({ user: null });
   });
-  describe('too many sign-in attempts', () => {
+  // Each sign-in hashes the password with scrypt (slow on purpose, ~0.5 s),
+  // and these tests sign in many times, so on a busy machine they need more
+  // than the default 5 s
+  describe('too many sign-in attempts', { timeout: 30_000 }, () => {
     const tryLogin = (email: string, password: string) =>
       request(app.getHttpServer())
         .post('/api/auth/login')
