@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { AdminGuard } from '../auth/auth.guard.js';
 import type { Product } from '../products/product.interface.js';
 import { AdminProductsService } from './admin-products.service.js';
@@ -53,6 +54,21 @@ export class AdminProductsController {
   // FileInterceptor reads it into memory, up to 2 MB: anything bigger is
   // refused with 413 before it's fully received.
   @Post(':id/image')
+  // For the API description: the body is a form with a file, not JSON
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: {
+        image: {
+          type: 'string',
+          format: 'binary',
+          description: 'PNG, JPEG or WebP, up to 2 MB',
+        },
+      },
+    },
+  })
   @UseInterceptors(
     FileInterceptor('image', {
       limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },

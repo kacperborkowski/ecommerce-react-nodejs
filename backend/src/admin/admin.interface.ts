@@ -20,23 +20,23 @@ export const NEXT_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
 };
 
 // One row of the admin orders list
-export interface AdminOrderSummary {
-  id: string;
-  status: OrderStatus;
-  createdAt: string;
-  email: string;
-  customerName: string;
+export class AdminOrderSummary {
+  id!: string;
+  status!: OrderStatus;
+  createdAt!: string;
+  email!: string;
+  customerName!: string;
   // The account that placed it, or null for a guest order
-  userId: number | null;
-  total: number;
-  totalQuantity: number;
+  userId!: number | null;
+  total!: number;
+  totalQuantity!: number;
 }
 
 // GET /api/admin/orders: one page of orders, newest first
-export interface AdminOrderPage {
-  items: AdminOrderSummary[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
+export class AdminOrderPage {
+  items!: AdminOrderSummary[];
+  total!: number;
+  page!: number;
+  pageSize!: number;
+  totalPages!: number;
 }
