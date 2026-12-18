@@ -269,11 +269,14 @@ npm run admin:grant -- jan@example.com
 | `GET /api/admin/orders/:id` | the whole order, with items and address |
 | `PATCH /api/admin/orders/:id` | change the status: `{ "status": "paid" }` |
 | `POST /api/admin/products` | add a product: `{ "name": "Voltix Nova 13", "brand": "Voltix", "category": "smartphones", "description": "...", "price": 279900, "stock": 10 }`; the page address (`voltix-nova-13`) is made from the name and never changes; `409` if it's taken |
+| `GET /api/admin/products` | the same search as `GET /api/products`, with hidden products too (`isActive: false`) |
 | `GET /api/admin/products/:id` | one product, for editing |
-| `PATCH /api/admin/products/:id` | change any of `name`, `description`, `price` (grosze) and `stock`: `{ "price": 179900, "stock": 10 }` |
+| `PATCH /api/admin/products/:id` | change any of `name`, `description`, `price` (grosze), `stock` and `isActive`: `{ "price": 179900, "stock": 10 }` |
 | `POST /api/admin/products/:id/image` | upload the product image: a form (`multipart/form-data`) with the file in the `image` field. PNG, JPEG or WebP up to 2 MB, recognised by the file's content; anything else returns `400`, a bigger file `413`. The previous uploaded image is deleted |
 
 An order goes `placed` → `paid` → `shipped`, and can be `cancelled` until it's shipped. Other changes return `409`. Cancelling puts the ordered pieces back in stock. Products are listed with the shop's `GET /api/products`.
+
+**Hiding products.** Products are hidden (`isActive: false`) instead of deleted, because orders point to the products that were bought. A hidden product disappears from the shop: lists, filter counts and its page (`404`), and it can't be added to a cart. In a cart it was already in, it stays with `available: false`, isn't counted in the totals, and placing the order returns `409` until it's removed.
 
 Uploaded images are saved in `backend/public/images/uploads/` and served at `/images/uploads/...`. Like the database, they're data, not code, so git ignores them. SVG can't be uploaded: it can contain scripts, which would run on the shop's own address.
 

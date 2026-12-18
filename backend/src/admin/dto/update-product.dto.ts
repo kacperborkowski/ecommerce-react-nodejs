@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -38,4 +39,9 @@ export class UpdateProductDto {
   @Min(0)
   @Max(100_000)
   stock?: number;
+
+  // false hides the product in the shop, true shows it again
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

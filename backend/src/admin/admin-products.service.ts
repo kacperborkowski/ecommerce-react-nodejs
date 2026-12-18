@@ -24,6 +24,7 @@ const EDITABLE_COLUMNS = {
   description: 'description',
   price: 'price',
   stock: 'stock',
+  isActive: 'is_active',
 } as const satisfies Record<keyof UpdateProductDto, string>;
 
 @Injectable()
@@ -94,7 +95,7 @@ export class AdminProductsService {
 
     if (assignments.length === 0) {
       throw new BadRequestException(
-        'Send at least one of: name, description, price, stock',
+        'Send at least one of: name, description, price, stock, isActive',
       );
     }
 

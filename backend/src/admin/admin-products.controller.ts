@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -14,19 +15,29 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { AdminGuard } from '../auth/auth.guard.js';
-import type { Product } from '../products/product.interface.js';
+import { SearchProductsDto } from '../products/dto/search-products.dto.js';
+import type { Product, ProductPage } from '../products/product.interface.js';
+import { ProductsService } from '../products/products.service.js';
 import { AdminProductsService } from './admin-products.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
 
-// The admin panel lists products with the shop's GET /api/products (with
-// search and pages); creating and changing them needs these admin endpoints
 @Controller('admin/products')
 @UseGuards(AdminGuard)
 export class AdminProductsController {
-  constructor(private readonly adminProducts: AdminProductsService) {}
+  constructor(
+    private readonly adminProducts: AdminProductsService,
+    private readonly productsService: ProductsService,
+  ) {}
+
+  // GET /api/admin/products?q=nova&page=1: the same search as the shop's
+  // GET /api/products, but hidden products are listed too
+  @Get()
+  list(@Query() query: SearchProductsDto): Promise<ProductPage> {
+    return this.productsService.findAll(query, { includeHidden: true });
+  }
 
   // POST /api/admin/products  { name, brand, category, description, price, stock }
   @Post()

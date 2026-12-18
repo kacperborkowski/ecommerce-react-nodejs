@@ -251,7 +251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["AdminProducts_list"];
         put?: never;
         post: operations["AdminProducts_create"];
         delete?: never;
@@ -307,6 +307,7 @@ export interface components {
             price: number;
             stock: number;
             imageUrl: string | null;
+            isActive: boolean;
         };
         ProductPage: {
             items: components["schemas"]["Product"][];
@@ -338,6 +339,7 @@ export interface components {
             stock: number;
             quantity: number;
             lineTotal: number;
+            available: boolean;
         };
         Cart: {
             items: components["schemas"]["CartItem"][];
@@ -495,6 +497,7 @@ export interface components {
             description?: string;
             price?: number;
             stock?: number;
+            isActive?: boolean;
         };
     };
     responses: never;
@@ -899,6 +902,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    AdminProducts_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: "smartphones" | "laptops" | "headphones" | "smartwatches";
+                brand?: string[];
+                minPrice?: number;
+                maxPrice?: number;
+                sort?: "price_asc" | "price_desc" | "name_asc";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
                 };
             };
         };

@@ -695,6 +695,113 @@
       }
     },
     "/api/admin/products": {
+      "get": {
+        "operationId": "AdminProducts_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "smartphones",
+                "laptops",
+                "headphones",
+                "smartwatches"
+              ]
+            }
+          },
+          {
+            "name": "brand",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 50
+              }
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "price_asc",
+                "price_desc",
+                "name_asc"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 48,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPage"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AdminProducts"
+        ]
+      },
       "post": {
         "operationId": "AdminProducts_create",
         "parameters": [],
@@ -890,6 +997,9 @@
           "imageUrl": {
             "type": "string",
             "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -901,7 +1011,8 @@
           "description",
           "price",
           "stock",
-          "imageUrl"
+          "imageUrl",
+          "isActive"
         ]
       },
       "ProductPage": {
@@ -1021,6 +1132,9 @@
           },
           "lineTotal": {
             "type": "number"
+          },
+          "available": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1032,7 +1146,8 @@
           "price",
           "stock",
           "quantity",
-          "lineTotal"
+          "lineTotal",
+          "available"
         ]
       },
       "Cart": {
@@ -1692,6 +1807,9 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100000
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       }

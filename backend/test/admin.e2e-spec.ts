@@ -467,4 +467,129 @@ describe('Admin API (e2e)', () => {
         .expect(403);
     });
   });
+  describe('hiding products', () => {
+    const shop = () => request(app.getHttpServer());
+    const hide = (productId: number, isActive = false) =>
+      admin
+        .patch(`/api/admin/products/${productId}`)
+        .send({ isActive })
+        .expect(200);
+
+    // Every test starts with all products visible again
+    afterEach(async () => {
+      await db.query('UPDATE products SET is_active = true');
+    });
+
+    it('removes a hidden product from the shop, but not from the admin panel', async () => {
+      // Earlier tests in this file add products, so compare with "before"
+      const totalBefore = (await shop().get('/api/products')).body.total;
+      const facetsBefore = await shop().get('/api/products/facets?q=nordia');
+      const nordiaBefore = facetsBefore.body.brands.find(
+        (brand: { value: string }) => brand.value === 'Nordia',
+      ).count;
+
+      const hidden = await hide(NORDIA_X5);
+      expect(hidden.body).toMatchObject({ id: NORDIA_X5, isActive: false });
+
+      await shop().get('/api/products/nordia-x5').expect(404);
+      const list = await shop().get('/api/products?pageSize=48').expect(200);
+      expect(list.body.total).toBe(totalBefore - 1);
+      expect(
+        list.body.items.some((p: { id: number }) => p.id === NORDIA_X5),
+      ).toBe(false);
+
+      const facets = await shop().get('/api/products/facets?q=nordia');
+      const nordia = facets.body.brands.find(
+        (brand: { value: string }) => brand.value === 'Nordia',
+      ).count;
+      expect(nordia).toBe(nordiaBefore - 1);
+
+      // The admin panel still lists it, marked as hidden
+      const adminList = await admin
+        .get('/api/admin/products?q=nordia x5')
+        .expect(200);
+      expect(adminList.body.items).toMatchObject([
+        { id: NORDIA_X5, isActive: false },
+      ]);
+      await customer.get('/api/admin/products').expect(403);
+    });
+
+    it('shows it again when switched back on', async () => {
+      await hide(NORDIA_X5);
+      await hide(NORDIA_X5, true);
+
+      const product = await shop().get('/api/products/nordia-x5').expect(200);
+      expect(product.body.isActive).toBe(true);
+    });
+
+    it("can't be added to a cart", async () => {
+      await hide(NORDIA_X5);
+      await request
+        .agent(app.getHttpServer())
+        .post('/api/cart/items')
+        .send({ productId: NORDIA_X5 })
+        .expect(404);
+    });
+
+    it('stays in a cart it was already in, but blocks the order until removed', async () => {
+      const shopper = request.agent(app.getHttpServer());
+      await shopper
+        .post('/api/cart/items')
+        .send({ productId: NORDIA_X5 })
+        .expect(201);
+      await shopper
+        .post('/api/cart/items')
+        .send({ productId: VOLTIX_BEAT_GO })
+        .expect(201);
+      await hide(NORDIA_X5);
+
+      // Still listed, marked unavailable, and left out of the totals
+      const cart = await shopper.get('/api/cart').expect(200);
+      expect(cart.body.items).toMatchObject([
+        { productId: NORDIA_X5, available: false },
+        { productId: VOLTIX_BEAT_GO, available: true },
+      ]);
+      expect(cart.body.totalQuantity).toBe(1);
+      expect(cart.body.subtotal).toBe(cart.body.items[1].lineTotal);
+
+      await shopper
+        .patch(`/api/cart/items/${NORDIA_X5}`)
+        .send({ quantity: 2 })
+        .expect(409);
+
+      const order = await shopper
+        .post('/api/orders')
+        .send({
+          idempotencyKey: randomUUID(),
+          customer: {
+            email: ORDER_EMAIL,
+            firstName: 'Jan',
+            lastName: 'Kowalski',
+            phone: '+48 600 100 200',
+          },
+          address: {
+            street: 'Prosta 1',
+            postalCode: '00-950',
+            city: 'Warszawa',
+          },
+          deliveryMethod: 'pickup',
+          paymentMethod: 'card',
+        })
+        .expect(409);
+      // (an earlier test renamed it to "Nordia X5 (2026)")
+      expect(order.body.message).toMatch(
+        /^No longer available: Nordia X5.*\. Please remove it from your cart\.$/,
+      );
+
+      // Removing it is always possible
+      await shopper.delete(`/api/cart/items/${NORDIA_X5}`).expect(200);
+    });
+
+    it('accepts only true or false', async () => {
+      await admin
+        .patch(`/api/admin/products/${NORDIA_X5}`)
+        .send({ isActive: 'no' })
+        .expect(400);
+    });
+  });
 });
