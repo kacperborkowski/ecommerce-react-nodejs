@@ -253,6 +253,18 @@ Emails are saved in lower case, so `Jan@Example.com` and `jan@example.com` are o
 
 **Limit on sign-in attempts.** After 5 attempts within 15 minutes, `POST /api/auth/login` answers `429` with a `Retry-After` header (seconds to wait) and the message "Too many sign-in attempts. Try again in N minutes.", even if the password is right. A successful sign-in resets the count, and the block lifts 15 minutes after the first attempt. The limit is per email (attempts are kept in the `login_attempts` table), and emails without an account are limited the same way, so the answer doesn't reveal which emails exist. It isn't per IP address: in this project the shop's requests reach the backend through Next.js, so every visitor has the same address, and the `X-Forwarded-For` header is passed on unchecked from the browser. Behind a reverse proxy that sets the real client address, a per-IP limit would be added too.
 
+### Wishlist
+
+For signed-in users only (`401` for guests). Every endpoint returns the whole wishlist, newest first: `[{ "product": { ... }, "addedAt": "..." }]`.
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/wishlist` | the wishlist |
+| `PUT /api/wishlist/:productId` | add a product; adding it again changes nothing. `404` for unknown or hidden products, `409` when the list already has 100 products |
+| `DELETE /api/wishlist/:productId` | remove a product; removing one that isn't there changes nothing |
+
+A product hidden after it was added stays on the list with `isActive: false`.
+
 ### Admin
 
 Every account has a role: `customer` (everyone who signs up) or `admin`. There is no endpoint that makes admins; give an existing account the role from the `backend` folder:
@@ -294,6 +306,7 @@ Uploaded images are saved in `backend/public/images/uploads/` and served at `/im
 │   ├── src/orders/           # checkout options and orders
 │   ├── src/auth/             # registration, login, sessions, roles
 │   ├── src/admin/            # admin API: all orders, editing products
+│   ├── src/wishlist/         # wishlist of a signed-in user
 │   └── test/                 # API tests against the database
 ├── e2e/                      # Playwright tests of the shop and the admin panel
 ├── admin/                    # admin panel (separate React app, port 5180)

@@ -949,6 +949,94 @@
           "AdminProducts"
         ]
       }
+    },
+    "/api/wishlist": {
+      "get": {
+        "operationId": "Wishlist_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WishlistItem"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Wishlist"
+        ]
+      }
+    },
+    "/api/wishlist/{productId}": {
+      "put": {
+        "operationId": "Wishlist_add",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WishlistItem"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Wishlist"
+        ]
+      },
+      "delete": {
+        "operationId": "Wishlist_remove",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WishlistItem"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Wishlist"
+        ]
+      }
     }
   },
   "info": {
@@ -1812,6 +1900,21 @@
             "type": "boolean"
           }
         }
+      },
+      "WishlistItem": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "addedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "addedAt"
+        ]
       }
     }
   }
