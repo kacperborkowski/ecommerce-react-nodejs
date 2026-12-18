@@ -81,12 +81,14 @@ export function useRemoveCartItem() {
 }
 
 // Only for the optimistic preview. The real totals always come from the server.
+// Like the server, they count only available products.
 function withTotals(items: CartItem[]): Cart {
   const withLineTotals = items.map((item) => ({ ...item, lineTotal: item.price * item.quantity }))
+  const available = withLineTotals.filter((item) => item.available)
 
   return {
     items: withLineTotals,
-    totalQuantity: withLineTotals.reduce((sum, item) => sum + item.quantity, 0),
-    subtotal: withLineTotals.reduce((sum, item) => sum + item.lineTotal, 0),
+    totalQuantity: available.reduce((sum, item) => sum + item.quantity, 0),
+    subtotal: available.reduce((sum, item) => sum + item.lineTotal, 0),
   }
 }

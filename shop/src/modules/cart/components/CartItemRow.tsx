@@ -22,19 +22,30 @@ export function CartItemRow({ item }: CartItemRowProps) {
   // already in the cart, keep the current quantity selectable too.
   const maxQuantity = Math.max(Math.min(item.stock, MAX_QUANTITY), item.quantity)
   const quantities = Array.from({ length: maxQuantity }, (_, index) => index + 1)
+  // Hidden in the admin panel after it was added: it can only be removed
+  const unavailable = !item.available
 
   return (
-    <li className={styles.row}>
+    <li className={`${styles.row} ${unavailable ? styles.unavailable : ''}`}>
       <div className={styles.image}>
         <ProductImage src={item.imageUrl} alt="" />
       </div>
 
       <div className={styles.info}>
         <p className={styles.brand}>{item.brand}</p>
-        <Link href={`/product/${item.slug}`} className={styles.name}>
-          {item.name}
-        </Link>
-        <p className={styles.unitPrice}>{formatPrice(item.price)} each</p>
+        {unavailable ? (
+          // Its page is gone too, so no link
+          <span className={styles.name}>{item.name}</span>
+        ) : (
+          <Link href={`/product/${item.slug}`} className={styles.name}>
+            {item.name}
+          </Link>
+        )}
+        {unavailable ? (
+          <p className={styles.notAvailable}>No longer available. Remove it to continue.</p>
+        ) : (
+          <p className={styles.unitPrice}>{formatPrice(item.price)} each</p>
+        )}
         {error && (
           <p className={styles.error} role="alert">
             {error.message}
@@ -47,6 +58,7 @@ export function CartItemRow({ item }: CartItemRowProps) {
           <span className={styles.visuallyHidden}>Quantity of {item.name}</span>
           <select
             value={item.quantity}
+            disabled={unavailable}
             onChange={(event) =>
               updateItem.mutate({ productId: item.productId, quantity: Number(event.target.value) })
             }
@@ -67,7 +79,14 @@ export function CartItemRow({ item }: CartItemRowProps) {
         </button>
       </div>
 
-      <p className={styles.lineTotal}>{formatPrice(item.lineTotal)}</p>
+      <p className={styles.lineTotal}>
+        {unavailable ? (
+          // Not counted in the subtotal (the server leaves it out too)
+          <span aria-label="Not counted">—</span>
+        ) : (
+          formatPrice(item.lineTotal)
+        )}
+      </p>
     </li>
   )
 }

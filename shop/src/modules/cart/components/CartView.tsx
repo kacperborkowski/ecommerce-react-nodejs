@@ -36,9 +36,16 @@ export function CartView() {
             ))}
           </ul>
           <CartSummary cart={cart}>
-            <Link href="/checkout" className={styles.checkoutLink}>
-              Proceed to checkout
-            </Link>
+            {cart.items.every((item) => item.available) ? (
+              <Link href="/checkout" className={styles.checkoutLink}>
+                Proceed to checkout
+              </Link>
+            ) : (
+              // The server would refuse the order anyway; say why up front
+              <p className={styles.blocked} role="status">
+                Remove the products that are no longer available to continue.
+              </p>
+            )}
           </CartSummary>
         </div>
       )}

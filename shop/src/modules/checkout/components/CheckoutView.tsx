@@ -60,6 +60,17 @@ export function CheckoutView() {
     )
   }
 
+  // A product was hidden in the admin panel while it was in the cart: the
+  // order would be refused, so send the customer to the cart first
+  if (cart.items.some((item) => !item.available) && !placeOrder.isSuccess) {
+    return page(
+      <p className={styles.status} role="alert">
+        Some products in your cart are no longer available.{' '}
+        <Link href="/cart">Go to your cart</Link> to remove them.
+      </p>,
+    )
+  }
+
   // Hide the form only when no order is being placed: right after a success
   // the cart is empty, but the page is about to switch to the confirmation
   if (cart.items.length === 0 && !placeOrder.isPending && !placeOrder.isSuccess) {

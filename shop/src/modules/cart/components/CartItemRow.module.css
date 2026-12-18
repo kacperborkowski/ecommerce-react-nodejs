@@ -85,6 +85,20 @@
   outline-offset: 2px;
 }
 
+/* A product hidden in the admin panel: greyed out, only "Remove" works */
+.unavailable .image,
+.unavailable .brand,
+.unavailable .name {
+  opacity: 0.5;
+}
+
+.notAvailable {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .lineTotal {
   margin: 0;
   font-weight: 700;

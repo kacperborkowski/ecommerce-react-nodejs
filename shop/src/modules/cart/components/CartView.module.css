@@ -36,6 +36,12 @@
   }
 }
 
+.blocked {
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .checkoutLink {
   display: grid;
   place-items: center;
