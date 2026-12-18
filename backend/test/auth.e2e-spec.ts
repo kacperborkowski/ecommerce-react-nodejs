@@ -28,6 +28,9 @@ describe('Auth API (e2e)', () => {
   });
 
   afterAll(async () => {
+    await db.query('DELETE FROM login_attempts WHERE email LIKE $1', [
+      `%${TEST_DOMAIN}`,
+    ]);
     // Sessions go with their users (ON DELETE CASCADE)
     await db.query('DELETE FROM users WHERE email LIKE $1', [
       `%${TEST_DOMAIN}`,
@@ -43,14 +46,12 @@ describe('Auth API (e2e)', () => {
     browser: ReturnType<typeof newBrowser>,
     email = uniqueEmail(),
   ) =>
-    browser
-      .post('/api/auth/register')
-      .send({
-        email,
-        password: PASSWORD,
-        firstName: 'Jan',
-        lastName: 'Kowalski',
-      });
+    browser.post('/api/auth/register').send({
+      email,
+      password: PASSWORD,
+      firstName: 'Jan',
+      lastName: 'Kowalski',
+    });
 
   it('says nobody is logged in without a cookie', async () => {
     await request(app.getHttpServer())
@@ -240,5 +241,95 @@ describe('Auth API (e2e)', () => {
       .set('Cookie', 'sessionId=made-up-token')
       .expect(200)
       .expect({ user: null });
+  });
+  describe('too many sign-in attempts', () => {
+    const tryLogin = (email: string, password: string) =>
+      request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ email, password });
+
+    const registered = async () => {
+      const email = uniqueEmail();
+      await register(newBrowser(), email).expect(201);
+      return email;
+    };
+
+    it('blocks the account after 5 attempts, even with the right password', async () => {
+      const email = await registered();
+      for (let i = 0; i < 5; i++) {
+        await tryLogin(email, 'wrong password').expect(401);
+      }
+
+      const blocked = await tryLogin(email, PASSWORD).expect(429);
+      expect(blocked.body.message).toBe(
+        'Too many sign-in attempts. Try again in 15 minutes.',
+      );
+      // How long to wait, in seconds (just under 15 minutes by now)
+      const retryAfter = Number(blocked.headers['retry-after']);
+      expect(retryAfter).toBeGreaterThan(14 * 60);
+      expect(retryAfter).toBeLessThanOrEqual(15 * 60);
+    });
+
+    it('starts counting again after a successful sign-in', async () => {
+      const email = await registered();
+      for (let i = 0; i < 4; i++) {
+        await tryLogin(email, 'wrong password').expect(401);
+      }
+      await tryLogin(email, PASSWORD).expect(200);
+
+      for (let i = 0; i < 4; i++) {
+        await tryLogin(email, 'wrong password').expect(401);
+      }
+      await tryLogin(email, PASSWORD).expect(200);
+    });
+
+    it('treats an email without an account the same way', async () => {
+      const email = uniqueEmail();
+      for (let i = 0; i < 5; i++) {
+        await tryLogin(email, 'wrong password').expect(401);
+      }
+      await tryLogin(email, 'wrong password').expect(429);
+    });
+
+    it('limits each account separately', async () => {
+      const blockedEmail = await registered();
+      const otherEmail = await registered();
+      for (let i = 0; i < 6; i++) {
+        await tryLogin(blockedEmail, 'wrong password');
+      }
+
+      await tryLogin(blockedEmail, PASSWORD).expect(429);
+      await tryLogin(otherEmail, PASSWORD).expect(200);
+    });
+
+    it('lets only 5 of many simultaneous attempts through', async () => {
+      const email = await registered();
+      const responses = await Promise.all(
+        Array.from({ length: 10 }, () => tryLogin(email, 'wrong password')),
+      );
+
+      const statuses = responses
+        .map((response) => response.status)
+        .sort((a, b) => a - b);
+      expect(statuses).toEqual([
+        401, 401, 401, 401, 401, 429, 429, 429, 429, 429,
+      ]);
+    });
+
+    it('lifts the block 15 minutes after the first attempt', async () => {
+      const email = await registered();
+      for (let i = 0; i < 5; i++) {
+        await tryLogin(email, 'wrong password').expect(401);
+      }
+      await tryLogin(email, PASSWORD).expect(429);
+
+      // As if the attempts were made 16 minutes ago
+      await db.query(
+        `UPDATE login_attempts SET attempted_at = now() - interval '16 minutes'
+         WHERE email = $1`,
+        [email],
+      );
+      await tryLogin(email, PASSWORD).expect(200);
+    });
   });
 });

@@ -247,6 +247,8 @@ A logged-in browser is identified by an `httpOnly` cookie `sessionId` (a random 
 
 Emails are saved in lower case, so `Jan@Example.com` and `jan@example.com` are one account.
 
+**Limit on sign-in attempts.** After 5 attempts within 15 minutes, `POST /api/auth/login` answers `429` with a `Retry-After` header (seconds to wait) and the message "Too many sign-in attempts. Try again in N minutes.", even if the password is right. A successful sign-in resets the count, and the block lifts 15 minutes after the first attempt. The limit is per email (attempts are kept in the `login_attempts` table), and emails without an account are limited the same way, so the answer doesn't reveal which emails exist. It isn't per IP address: in this project the shop's requests reach the backend through Next.js, so every visitor has the same address, and the `X-Forwarded-For` header is passed on unchecked from the browser. Behind a reverse proxy that sets the real client address, a per-IP limit would be added too.
+
 ### Admin
 
 Every account has a role: `customer` (everyone who signs up) or `admin`. There is no endpoint that makes admins; give an existing account the role from the `backend` folder:
