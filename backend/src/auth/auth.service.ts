@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { DatabaseService } from '../database/database.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { LoginLimiter } from './login-limiter.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { SESSION_DURATION_DAYS } from './session-cookie.js';
@@ -32,7 +33,10 @@ export class AuthService {
   // so a wrong email takes as long as a wrong password (see login())
   private dummyHash?: Promise<string>;
 
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly loginLimiter: LoginLimiter,
+  ) {}
 
   async register(dto: RegisterDto): Promise<SessionResult> {
     const passwordHash = await hashPassword(dto.password);
@@ -60,6 +64,11 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<SessionResult> {
+    // Too many attempts for this email lately → 429, before the password is
+    // even checked. Counted for emails without an account too, so the limit
+    // doesn't reveal which emails exist.
+    await this.loginLimiter.recordAttempt(dto.email);
+
     const [row] = await this.db.query<User & { passwordHash: string }>(
       `SELECT ${USER_COLUMNS}, u.password_hash AS "passwordHash"
        FROM users u
@@ -79,6 +88,7 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
+    await this.loginLimiter.clear(dto.email);
     const { passwordHash: _, ...user } = row;
     return { user, token: await this.createSession(user.id) };
   }

@@ -11,6 +11,7 @@ import {
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { TooManyLoginAttemptsException } from './login-limiter.js';
 import { RegisterDto } from './dto/register.dto.js';
 import {
   clearSessionCookie,
@@ -44,9 +45,17 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
     @Body() body: LoginDto,
   ): Promise<User> {
-    const { user, token } = await this.authService.login(body);
-    await this.replaceSession(req, res, token);
-    return user;
+    try {
+      const { user, token } = await this.authService.login(body);
+      await this.replaceSession(req, res, token);
+      return user;
+    } catch (error) {
+      // 429: the standard Retry-After header says how many seconds to wait
+      if (error instanceof TooManyLoginAttemptsException) {
+        res.setHeader('Retry-After', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
   }
 
   // POST /api/auth/logout
