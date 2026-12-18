@@ -19,6 +19,17 @@
   font-weight: 600;
 }
 
+/* Not shown in the shop (switched off on the product's page) */
+.hidden {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-bg-muted);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .secondary {
   display: block;
   color: var(--color-text-muted);

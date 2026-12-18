@@ -63,6 +63,7 @@ export function ProductRow({ product }: { product: Product }) {
             <Link to={`/products/${product.id}`} className={styles.name}>
               {product.name}
             </Link>
+            {!product.isActive && <span className={styles.hidden}>Hidden</span>}
             <span className={styles.secondary}>
               {product.brand} · {product.category}
             </span>

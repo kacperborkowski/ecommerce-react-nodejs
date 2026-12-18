@@ -26,12 +26,12 @@ export const MAX_IMAGE_SIZE = 2 * 1024 * 1024
 
 const PRODUCTS_KEY = 'adminProducts'
 
-// The shop's own endpoint, which already has search and pages. 48 per page is
-// its maximum: the whole demo catalog fits on one page.
+// The same search and pages as the shop, but with hidden products too.
+// 48 per page is the maximum: the whole demo catalog fits on one page.
 export function useProducts(q: string, page: number) {
   return useQuery({
     queryKey: [PRODUCTS_KEY, { q, page }],
-    queryFn: () => apiGet<ProductPage>('/products', { q, page, pageSize: 48 }),
+    queryFn: () => apiGet<ProductPage>('/admin/products', { q, page, pageSize: 48 }),
     placeholderData: keepPreviousData,
   })
 }

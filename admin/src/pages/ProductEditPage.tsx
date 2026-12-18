@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router'
 import { ImageUpload } from '@/modules/products/ImageUpload'
 import { ProductForm } from '@/modules/products/ProductForm'
+import { VisibilitySwitch } from '@/modules/products/VisibilitySwitch'
 import {
   useCreateProduct,
   useEditProduct,
@@ -81,14 +82,19 @@ export function ProductEditPage() {
       </Link>
       <header className={styles.header}>
         <h1 className={styles.title}>{product.name}</h1>
-        <a
-          className={styles.shopLink}
-          href={`${SHOP_URL}/product/${product.slug}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          View in the shop ↗
-        </a>
+        {/* A hidden product's page in the shop is a 404, so no link then */}
+        {product.isActive ? (
+          <a
+            className={styles.shopLink}
+            href={`${SHOP_URL}/product/${product.slug}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            View in the shop ↗
+          </a>
+        ) : (
+          <span className={styles.hiddenNote}>Hidden in the shop</span>
+        )}
       </header>
 
       <div className={styles.layout}>
@@ -106,8 +112,13 @@ export function ProductEditPage() {
             {edit.isSuccess && 'Changes saved'}
           </p>
         </div>
-        <div className={styles.card}>
-          <ImageUpload product={product} />
+        <div className={styles.side}>
+          <div className={styles.card}>
+            <VisibilitySwitch product={product} />
+          </div>
+          <div className={styles.card}>
+            <ImageUpload product={product} />
+          </div>
         </div>
       </div>
     </>
