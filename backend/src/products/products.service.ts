@@ -14,7 +14,7 @@ import {
 // returns products in the same shape.
 // image_url AS "imageUrl": the column is snake_case in SQL, the API uses camelCase
 export const PRODUCT_COLUMNS =
-  'id, slug, name, brand, category, description, price, stock, image_url AS "imageUrl"';
+  'id, slug, name, brand, category, description, price, stock, image_url AS "imageUrl", is_active AS "isActive"';
 
 // The filtering part of the query string as a plain object type (the DTO is a
 // class used for validation). Plain objects are safe to copy with { ...filters }.
@@ -22,6 +22,10 @@ type ProductFilters = Pick<
   SearchProductsDto,
   'q' | 'category' | 'brand' | 'minPrice' | 'maxPrice'
 >;
+
+// The shop shows only visible products; the admin panel lists all of them.
+// A separate argument, not a query parameter: only our own code can set it.
+type Visibility = { includeHidden?: boolean };
 
 // ORDER BY can't use $1 parameters (they only work for values, not column
 // names), so each allowed sort maps to a fixed piece of SQL written by us.
@@ -37,8 +41,11 @@ const ORDER_BY: Record<ProductSort | 'default', string> = {
 export class ProductsService {
   constructor(private readonly db: DatabaseService) {}
 
-  async findAll(filters: SearchProductsDto = {}): Promise<ProductPage> {
-    const { where, params } = this.buildWhere(filters);
+  async findAll(
+    filters: SearchProductsDto = {},
+    visibility: Visibility = {},
+  ): Promise<ProductPage> {
+    const { where, params } = this.buildWhere(filters, visibility);
     const orderBy = ORDER_BY[filters.sort ?? 'default'];
     const page = filters.page ?? 1;
     const pageSize = filters.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -124,11 +131,18 @@ export class ProductsService {
     );
   }
 
-  private buildWhere(filters: ProductFilters): {
+  private buildWhere(
+    filters: ProductFilters,
+    { includeHidden = false }: Visibility = {},
+  ): {
     where: string;
     params: unknown[];
   } {
     const { conditions, params } = this.buildFilters(filters);
+    // Hidden products (switched off in the admin panel) aren't in the shop
+    if (!includeHidden) {
+      conditions.unshift('is_active');
+    }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     return { where, params };
@@ -184,11 +198,12 @@ export class ProductsService {
     const [product] = await this.db.query<Product>(
       `SELECT ${PRODUCT_COLUMNS}
        FROM products
-       WHERE slug = $1`,
+       WHERE slug = $1 AND is_active`,
       [slug],
     );
 
-    // Nest turns this exception into a 404 Not Found response
+    // Nest turns this exception into a 404 Not Found response. A hidden
+    // product looks the same as one that doesn't exist.
     if (!product) {
       throw new NotFoundException(`Product "${slug}" not found`);
     }

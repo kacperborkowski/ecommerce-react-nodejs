@@ -25,6 +25,8 @@ export class Product {
   stock!: number;
   // e.g. /images/products/voltix-nova-12.svg, or null when there's no image
   imageUrl!: string | null;
+  // false when hidden in the admin panel; the shop only gets visible products
+  isActive!: boolean;
 }
 
 // One option in the filters panel, e.g. { value: 'Voltix', count: 6 }

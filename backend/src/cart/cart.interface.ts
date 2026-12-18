@@ -11,6 +11,10 @@ export class CartItem {
   quantity!: number;
   // price * quantity, calculated by the server
   lineTotal!: number;
+  // false when the product was hidden in the admin panel after it was added:
+  // it stays in the cart (so the customer sees what happened) but can't be
+  // ordered until it's removed
+  available!: boolean;
 }
 
 // Response of every /api/cart endpoint. Totals are always calculated on the

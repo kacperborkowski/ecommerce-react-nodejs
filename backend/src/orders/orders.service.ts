@@ -21,6 +21,7 @@ type CartLine = {
   price: number;
   stock: number;
   quantity: number;
+  isActive: boolean;
 };
 
 type OrderRow = {
@@ -69,7 +70,8 @@ export class OrdersService {
         //    people can't both buy the last piece. ORDER BY p.id locks rows
         //    in the same order every time, which prevents deadlocks.
         const lines = await tx.query<CartLine>(
-          `SELECT p.id AS "productId", p.name, p.price, p.stock, ci.quantity
+          `SELECT p.id AS "productId", p.name, p.price, p.stock, ci.quantity,
+                  p.is_active AS "isActive"
            FROM cart_items ci
            JOIN products p ON p.id = ci.product_id
            WHERE ci.cart_id = $1
@@ -82,7 +84,17 @@ export class OrdersService {
           throw new BadRequestException('Your cart is empty');
         }
 
-        // 2. Stock could have changed since the product was added to the cart
+        // 2. A product may have been hidden in the admin panel since it was
+        //    added to the cart: it isn't sold anymore
+        const hidden = lines.filter((line) => !line.isActive);
+        if (hidden.length > 0) {
+          const names = hidden.map((line) => line.name).join(', ');
+          throw new ConflictException(
+            `No longer available: ${names}. Please remove it from your cart.`,
+          );
+        }
+
+        // 3. Stock could have changed since the product was added to the cart
         const unavailable = lines.filter((line) => line.quantity > line.stock);
         if (unavailable.length > 0) {
           const names = unavailable.map((line) => line.name).join(', ');
@@ -91,7 +103,7 @@ export class OrdersService {
           );
         }
 
-        // 3. Totals from database prices, never from the request
+        // 4. Totals from database prices, never from the request
         const itemsTotal = lines.reduce(
           (sum, line) => sum + line.price * line.quantity,
           0,
@@ -125,7 +137,7 @@ export class OrdersService {
           ],
         );
 
-        // 4. Copy the cart into order_items, with name and price "frozen"
+        // 5. Copy the cart into order_items, with name and price "frozen"
         await tx.query(
           `INSERT INTO order_items
              (order_id, product_id, product_name, unit_price, quantity, line_total)
@@ -136,7 +148,7 @@ export class OrdersService {
           [order.id, cartId],
         );
 
-        // 5. Take the ordered pieces out of stock
+        // 6. Take the ordered pieces out of stock
         await tx.query(
           `UPDATE products p
            SET stock = p.stock - ci.quantity, updated_at = now()
@@ -145,7 +157,7 @@ export class OrdersService {
           [cartId],
         );
 
-        // 6. The cart is done (its items go too, thanks to ON DELETE CASCADE)
+        // 7. The cart is done (its items go too, thanks to ON DELETE CASCADE)
         await tx.query('DELETE FROM carts WHERE id = $1', [cartId]);
 
         return order.id;

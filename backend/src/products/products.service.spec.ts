@@ -75,7 +75,7 @@ describe('ProductsService', () => {
       await service.findAll({ category: 'laptops', page: 2 });
 
       expect(productsQuery().sql).toContain(
-        'WHERE category = $1 ORDER BY id LIMIT $2 OFFSET $3',
+        'WHERE is_active AND category = $1 ORDER BY id LIMIT $2 OFFSET $3',
       );
       expect(productsQuery().params).toEqual(['laptops', 12, 12]);
     });
@@ -83,7 +83,7 @@ describe('ProductsService', () => {
     it('counts all matching products with the same filters, without paging', async () => {
       await service.findAll({ category: 'laptops', page: 2 });
 
-      expect(countQuery().sql).toContain('WHERE category = $1');
+      expect(countQuery().sql).toContain('WHERE is_active AND category = $1');
       expect(countQuery().sql).not.toContain('LIMIT');
       expect(countQuery().params).toEqual(['laptops']);
     });
@@ -97,10 +97,10 @@ describe('ProductsService', () => {
     });
   });
 
-  it('selects all products without a WHERE clause for an empty query', async () => {
+  it('selects only visible products for an empty query', async () => {
     await service.findAll({ q: '   ' });
 
-    expect(productsQuery().sql).not.toContain('WHERE');
+    expect(productsQuery().sql).toContain('WHERE is_active ORDER BY');
     expect(countQuery().params).toEqual([]);
   });
 
@@ -108,7 +108,7 @@ describe('ProductsService', () => {
     await service.findAll({ q: ' nova  pro ' });
 
     expect(productsQuery().sql).toContain(
-      'WHERE name ILIKE $1 AND name ILIKE $2',
+      'WHERE is_active AND name ILIKE $1 AND name ILIKE $2',
     );
     expect(countQuery().params).toEqual(['%nova%', '%pro%']);
   });
@@ -142,7 +142,7 @@ describe('ProductsService', () => {
     });
 
     expect(productsQuery().sql).toContain(
-      'WHERE name ILIKE $1 AND category = $2 AND brand = ANY($3)' +
+      'WHERE is_active AND name ILIKE $1 AND category = $2 AND brand = ANY($3)' +
         ' AND price >= $4 AND price <= $5',
     );
     expect(countQuery().params).toEqual([
@@ -157,8 +157,32 @@ describe('ProductsService', () => {
   it('accepts a price limit of 0', async () => {
     await service.findAll({ maxPrice: 0 });
 
-    expect(productsQuery().sql).toContain('WHERE price <= $1');
+    expect(productsQuery().sql).toContain('WHERE is_active AND price <= $1');
     expect(countQuery().params).toEqual([0]);
+  });
+
+  describe('hidden products', () => {
+    it('are left out of the shop, including the facet counts', async () => {
+      await service.getFacets({ brand: ['Voltix'] });
+
+      for (const fragment of [
+        'GROUP BY brand',
+        'GROUP BY category',
+        'min(price)',
+      ]) {
+        expect(callFor(fragment).sql).toContain('WHERE is_active');
+      }
+    });
+
+    it('are listed for the admin panel', async () => {
+      await service.findAll({ category: 'laptops' }, { includeHidden: true });
+
+      expect(productsQuery().sql).toContain(
+        'WHERE category = $1 ORDER BY id LIMIT $2 OFFSET $3',
+      );
+      // is_active is still selected (as isActive), just not a condition
+      expect(productsQuery().sql).not.toMatch(/WHERE.*is_active/);
+    });
   });
 
   describe('sorting', () => {
@@ -191,7 +215,9 @@ describe('ProductsService', () => {
       await service.getFacets({ category: 'smartwatches', brand: ['Voltix'] });
 
       const brands = callFor('GROUP BY brand');
-      expect(brands.sql).toContain('WHERE category = $1 GROUP BY brand');
+      expect(brands.sql).toContain(
+        'WHERE is_active AND category = $1 GROUP BY brand',
+      );
       expect(brands.params).toEqual(['smartwatches']);
     });
 
@@ -200,7 +226,7 @@ describe('ProductsService', () => {
 
       const categories = callFor('GROUP BY category');
       expect(categories.sql).toContain(
-        'WHERE brand = ANY($1) GROUP BY category',
+        'WHERE is_active AND brand = ANY($1) GROUP BY category',
       );
       expect(categories.params).toEqual([['Voltix']]);
     });
@@ -209,7 +235,7 @@ describe('ProductsService', () => {
       const facets = await service.getFacets({ q: 'nova', minPrice: 100 });
 
       const price = callFor('min(price)');
-      expect(price.sql).toContain('WHERE name ILIKE $1');
+      expect(price.sql).toContain('WHERE is_active AND name ILIKE $1');
       expect(price.params).toEqual(['%nova%']);
       expect(facets.price).toEqual({ min: 1, max: 2 });
     });
@@ -221,7 +247,7 @@ describe('ProductsService', () => {
       query.mockResolvedValue([product]);
 
       await expect(service.findBySlug('voltix-nova-12')).resolves.toBe(product);
-      expect(lastCall().sql).toContain('WHERE slug = $1');
+      expect(lastCall().sql).toContain('WHERE slug = $1 AND is_active');
       expect(lastCall().params).toEqual(['voltix-nova-12']);
     });
 

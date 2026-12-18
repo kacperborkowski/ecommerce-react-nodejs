@@ -51,7 +51,8 @@ export class CartService {
     // JOIN takes the current name and price from products for every item
     const rows = await this.db.query<CartItemRow>(
       `SELECT p.id AS "productId", p.slug, p.name, p.brand,
-              p.image_url AS "imageUrl", p.price, p.stock, ci.quantity
+              p.image_url AS "imageUrl", p.price, p.stock, ci.quantity,
+              p.is_active AS "available"
        FROM cart_items ci
        JOIN products p ON p.id = ci.product_id
        WHERE ci.cart_id = $1
@@ -69,8 +70,9 @@ export class CartService {
     productId: number,
     quantity = 1,
   ): Promise<{ cartId: string; cart: Cart }> {
+    // A hidden product can't be added, like one that doesn't exist
     const [product] = await this.db.query<{ stock: number }>(
-      'SELECT stock FROM products WHERE id = $1',
+      'SELECT stock FROM products WHERE id = $1 AND is_active',
       [productId],
     );
     if (!product) {
@@ -119,8 +121,12 @@ export class CartService {
   ): Promise<Cart> {
     const id = await this.requireCartId(owner, productId);
 
-    const [item] = await this.db.query<{ stock: number }>(
-      `SELECT p.stock
+    const [item] = await this.db.query<{
+      stock: number;
+      name: string;
+      isActive: boolean;
+    }>(
+      `SELECT p.stock, p.name, p.is_active AS "isActive"
        FROM cart_items ci
        JOIN products p ON p.id = ci.product_id
        WHERE ci.cart_id = $1 AND ci.product_id = $2`,
@@ -128,6 +134,12 @@ export class CartService {
     );
     if (!item) {
       throw this.itemNotFoundError(productId);
+    }
+    // Hidden after it was added: it can only be removed now
+    if (!item.isActive) {
+      throw new ConflictException(
+        `${item.name} is no longer available. Remove it from your cart.`,
+      );
     }
 
     const limit = Math.min(item.stock, MAX_QUANTITY);
@@ -298,10 +310,13 @@ export class CartService {
       lineTotal: row.price * row.quantity,
     }));
 
+    // Totals count only what can be bought: a product hidden in the admin
+    // panel stays on the list, but not in the badge or the subtotal
+    const available = items.filter((item) => item.available);
     return {
       items,
-      totalQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
-      subtotal: items.reduce((sum, item) => sum + item.lineTotal, 0),
+      totalQuantity: available.reduce((sum, item) => sum + item.quantity, 0),
+      subtotal: available.reduce((sum, item) => sum + item.lineTotal, 0),
     };
   }
 }
