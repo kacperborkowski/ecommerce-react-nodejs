@@ -151,6 +151,7 @@ Backend (`backend` folder):
 | `npm run db:status` | shows applied and pending migrations |
 | `npm run db:seed` | loads the demo products (safe to run again) |
 | `npm run admin:grant -- email` | gives an existing account the admin role (`--revoke` takes it away) |
+| `npm run openapi` | writes `openapi.json`, the description of the API (run it after changing an endpoint or a response; CI checks it) |
 
 Shop (`shop` folder) and admin panel (`admin` folder):
 
@@ -170,6 +171,8 @@ docker compose exec db psql -U shop -d shop
 Use the user and database names from your root `.env` if you changed them.
 
 ## API
+
+With the backend running, http://localhost:3000/api/docs shows every endpoint with its parameters and responses (Swagger UI), and you can try them there. The same description is saved in [`backend/openapi.json`](backend/openapi.json) (the OpenAPI format), made from the code by `npm run openapi`.
 
 | Endpoint | Description |
 |---|---|
@@ -308,6 +311,7 @@ Route files in `shop/src/app` stay thin: they set the page title, load public da
 
 - **Next.js with server rendering for the shop.** Pages with products (home, search, product) are rendered on the server, so their content, titles and descriptions are in the HTML for search engines; product pages also include structured data (JSON-LD) with price and availability. What depends on the visitor (cart, checkout, account) is loaded in the browser. The shop started as a Vite app and was rewritten page by page; the old version is in the git history.
 - **The admin panel is a separate app.** Customers never download its code, it can have its own look and release cycle, and its access is checked on the server (`AdminGuard`), not only in the browser.
+- **The API describes itself.** The Swagger plugin for NestJS reads the TypeScript types and validation rules of the controllers and writes `openapi.json`, so the description can't drift from the code: CI fails if the file is out of date. Response types are classes, not interfaces, because interfaces disappear when TypeScript is compiled.
 - **Plain SQL instead of an ORM.** Queries are written by hand with parameters (`$1`), which protects against SQL injection. Migrations are plain SQL files.
 - **Images stored as files, the database keeps only their address** (`image_url`). The backend serves them from `backend/public/images`; in a bigger shop the same column would point to a CDN or object storage. The product illustrations are simple SVGs made for this project (the brands are fictional).
 - **Sessions in the database instead of JWT.** The cookie holds a random token and the database keeps its SHA-256 hash, so logging out really ends the session on the server. Passwords are hashed with scrypt (built into Node.js) with a random salt per password.

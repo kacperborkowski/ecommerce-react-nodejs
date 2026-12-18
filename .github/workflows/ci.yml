@@ -69,6 +69,17 @@ jobs:
       - run: npm run db:seed
       - run: npm run test:e2e
 
+      # openapi.json (the API description the frontends' types come from) must
+      # match the code. If an endpoint or a response changed without
+      # `npm run openapi`, the file comes out different and this step fails.
+      - name: Check that openapi.json is up to date
+        run: |
+          npm run openapi
+          git diff --exit-code -- openapi.json || {
+            echo "::error file=backend/openapi.json::The API changed. Run 'npm run openapi' in backend/ and commit openapi.json."
+            exit 1
+          }
+
   shop:
     name: Next.js shop (lint, type check, build)
     runs-on: ubuntu-latest

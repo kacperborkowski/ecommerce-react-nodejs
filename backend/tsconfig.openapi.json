@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // A separate build for `npm run openapi`, so it doesn't replace dist/,
+    // which `npm run start:dev` runs from
+    "outDir": "./dist-openapi",
+    "tsBuildInfoFile": "./dist-openapi/tsconfig.openapi.tsbuildinfo"
+  }
+}

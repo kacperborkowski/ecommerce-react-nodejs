@@ -20,3 +20,6 @@ coverage
 
 # images uploaded in the admin panel (data, like the database)
 public/images/uploads/
+
+# build used only to write openapi.json (npm run openapi)
+dist-openapi
