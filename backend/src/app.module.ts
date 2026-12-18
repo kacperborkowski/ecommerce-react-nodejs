@@ -6,6 +6,7 @@ import { CartModule } from './cart/cart.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { WishlistModule } from './wishlist/wishlist.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { ProductsModule } from './products/products.module.js';
     OrdersModule,
     AuthModule,
     AdminModule,
+    WishlistModule,
   ],
 })
 export class AppModule {}
